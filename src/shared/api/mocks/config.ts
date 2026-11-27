@@ -3,6 +3,7 @@ import { localToday } from '@/shared/lib/date'
 import { SIZES } from '@/shared/lib/sizes'
 import type { SiteConfig } from '../types'
 import { CATEGORIES, COLORS, ITEMS } from './fixtures/items'
+import { LISTING_RULES } from './fixtures/listing'
 
 const count = (match: (item: (typeof ITEMS)[number]) => boolean) => ITEMS.filter(match).length
 
@@ -28,6 +29,7 @@ export const mockConfig = (): SiteConfig => ({
   sizesAll: [...SIZES],
   priceMaxBound: 10_000,
   today: localToday(),
+  listing: LISTING_RULES,
 })
 
 export const configHandlers = [http.get('/api/config', () => HttpResponse.json(mockConfig()))]

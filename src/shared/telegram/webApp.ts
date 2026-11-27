@@ -19,6 +19,8 @@ export type TelegramWebApp = {
   setBackgroundColor(color: string): void
   isVersionAtLeast(version: string): boolean
   openTelegramLink(url: string): void
+  // с Bot API 6.9: просит разрешить боту писать пользователю; колбэк — согласилась ли
+  requestWriteAccess?(callback?: (granted: boolean) => void): void
   BackButton: BackButton
 }
 

@@ -1,16 +1,14 @@
 import { http, HttpResponse } from 'msw'
 import type { Session } from '../types'
 import { MOCK_TOKEN, MOCK_USER } from './fixtures/user'
-import { apiError } from './respond'
+import { apiError, isSignedIn } from './respond'
 
 // Любой вход выдаёт один и тот же токен; /api/me узнаёт его в заголовке Authorization.
 const session = () => HttpResponse.json<Session>({ token: MOCK_TOKEN, user: MOCK_USER })
 
 export const authHandlers = [
   http.get('/api/me', ({ request }) =>
-    request.headers.get('Authorization') === `Bearer ${MOCK_TOKEN}`
-      ? HttpResponse.json(MOCK_USER)
-      : apiError(401, 'unauthorized', 'not signed in'),
+    isSignedIn(request) ? HttpResponse.json(MOCK_USER) : apiError(401, 'unauthorized', 'not signed in'),
   ),
   http.post('/api/auth/dev', session),
   http.post('/api/auth/telegram/widget', session),
@@ -20,3 +18,6 @@ export const authHandlers = [
   }),
   http.post('/api/auth/logout', () => new HttpResponse(null, { status: 204 })),
 ]
+
+// Для тестов: токен и пользователь «вошедшего».
+export { MOCK_TOKEN, MOCK_USER } from './fixtures/user'

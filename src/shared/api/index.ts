@@ -4,4 +4,5 @@ export { ApiError, NetworkError, isApiError, API_ERROR_CODES, type ApiErrorCode 
 export { toApiError } from './parseError'
 export { createQueryClient, shouldRetry } from './queryClient'
 export { tokenStore } from './token'
+export { authImageQuery } from './image'
 export * from './types'

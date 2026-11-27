@@ -36,3 +36,16 @@ export type ItemsQuery = {
   limit?: number
   offset?: number
 }
+
+// Размещение платья (listing). ListingRules — правила формы из /api/config → listing.
+export type ListingRules = S['ListingRules']
+// Upload — загруженное фото: id уходит в NewItem.photos, url — превью только для автора.
+export type Upload = S['Upload']
+// NewItem — тело «Разместить платье»; NewItemMeasurements — замеры числами или null.
+export type NewItem = S['NewItem']
+export type NewItemMeasurements = S['NewItemMeasurements']
+export type ItemSize = NewItem['size']
+export type CreatedItem = S['Created']
+// MyItem — вещь в «Моём гардеробе» со статусом проверки.
+export type MyItem = S['MyItem']
+export type MyItemStatus = MyItem['status']

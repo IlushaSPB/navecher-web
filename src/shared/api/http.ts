@@ -6,9 +6,10 @@ type Query = Record<string, string | number | undefined>
 
 export type RequestOptions = {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
-  body?: unknown
+  body?: unknown // объект уходит JSON; FormData — как multipart (загрузка файлов)
   query?: Query
   signal?: AbortSignal
+  as?: 'json' | 'blob' // blob — ответ-картинка (превью загрузки), ошибки всё равно читаются как JSON
 }
 
 type HttpDeps = { getToken: () => string | null }
@@ -21,7 +22,8 @@ function buildUrl(path: string, query?: Query) {
   return url.href
 }
 
-async function readBody(res: Response): Promise<unknown> {
+async function readBody(res: Response, as: RequestOptions['as']): Promise<unknown> {
+  if (res.ok && as === 'blob') return res.blob()
   if (res.status === 204) return undefined
   const text = await res.text()
   if (!text) return undefined
@@ -36,10 +38,12 @@ async function readBody(res: Response): Promise<unknown> {
 export function createHttpClient({ getToken }: HttpDeps) {
   return async function request<T>(
     path: string,
-    { method = 'GET', body, query, signal }: RequestOptions = {},
+    { method = 'GET', body, query, signal, as = 'json' }: RequestOptions = {},
   ): Promise<T> {
-    const headers: Record<string, string> = { Accept: 'application/json' }
-    if (body !== undefined) headers['Content-Type'] = 'application/json'
+    const form = body instanceof FormData
+    const headers: Record<string, string> = { Accept: as === 'blob' ? '*/*' : 'application/json' }
+    // у multipart заголовок с границей частей ставит сам fetch
+    if (body !== undefined && !form) headers['Content-Type'] = 'application/json'
     const token = getToken()
     if (token) headers.Authorization = `Bearer ${token}`
 
@@ -48,7 +52,7 @@ export function createHttpClient({ getToken }: HttpDeps) {
       res = await fetch(buildUrl(path, query), {
         method,
         headers,
-        body: body === undefined ? undefined : JSON.stringify(body),
+        body: body === undefined ? undefined : form ? body : JSON.stringify(body),
         credentials: 'include',
         signal,
       })
@@ -57,7 +61,7 @@ export function createHttpClient({ getToken }: HttpDeps) {
       throw new NetworkError(e)
     }
 
-    const data = await readBody(res)
+    const data = await readBody(res, as)
     if (!res.ok) throw toApiError(res.status, data)
     return data as T
   }

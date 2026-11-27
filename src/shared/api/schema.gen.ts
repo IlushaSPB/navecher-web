@@ -214,6 +214,128 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Загрузить фото для будущей вещи
+         * @description Одно фото за запрос, `multipart/form-data`, поле `file`. JPEG, PNG или WebP, до `listing.uploadMaxMb` МБ
+         *     (из `/api/config`). Сервер декодирует картинку, уменьшает до 1600 px по длинной стороне и пересохраняет в JPEG —
+         *     метаданные (EXIF, геолокация) не сохраняются. Клиент может (и должен) сжать фото заранее.
+         *     Пределы исходника: до 25 Мпикс, сторона до 12 000 px, соотношение сторон до 6:1; слишком тяжёлые для разбора
+         *     16-битные PNG и progressive JPEG отклоняются — всё это `400 validation` с причиной в `fields.file`.
+         *     Тело, которое идёт дольше 60 секунд, — `400 bad_request`.
+         *     Загрузка живёт 24 часа: если за это время её не приложили к вещи, она удаляется.
+         *     Неприложенных загрузок у пользователя — не больше 30: дальше `409 conflict`; место освобождается,
+         *     когда загрузку прикладывают к вещи или она истекает. Все обработчики фото заняты — `503 unavailable`, повторить позже.
+         */
+        post: operations["uploadPhoto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/uploads/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Превью своей загрузки
+         * @description JPEG загруженного фото — превью для формы, пока загрузку не приложили к вещи. Только автору;
+         *     чужая, удалённая, уже приложенная к вещи (её фото — `getMyItemPhoto`) или истёкшая (старше 24 часов) — 404.
+         */
+        get: operations["getUpload"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Мой гардероб
+         * @description Все вещи текущего пользователя, кроме снятых (в каталоге, на проверке, отклонённые), новые сверху —
+         *     и с сайта, и из бота. `title` у вещей из бота — бренд или категория (названия бот не спрашивает).
+         */
+        get: operations["listMyItems"];
+        put?: never;
+        /**
+         * Разместить платье
+         * @description Создаёт вещь из загруженных фото и полей формы. Вещь уходит на проверку (`pending`), пока у владелицы нет
+         *     одобренной вещи (админы получают её в боте и решают в течение суток); после одобрения первой — сразу
+         *     в каталог (`active`). Без админов (проверка выключена) — сразу в каталог. Правило одно с ботом.
+         *     Все ошибки полей — одним ответом `400 validation` с `fields` (ключи — как в теле: `photos`, `title`,
+         *     `measurements.bust`…). Чужая, удалённая, истёкшая или уже использованная загрузка — ошибка поля `photos`.
+         *     Битый JSON — `400 bad_request`.
+         */
+        post: operations["createItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/items/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Снять с публикации
+         * @description Снимает свою вещь — из каталога, с проверки или отклонённую. Уже снята — `409 conflict`;
+         *     не своя или нет такой — `404` (не `403`: чужие вещи не отличить от несуществующих).
+         */
+        delete: operations["removeMyItem"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/items/{id}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Обложка своей вещи
+         * @description Первое фото своей вещи в любом статусе, кроме снятой, — в том числе на проверке и отклонённой
+         *     (публичное `/api/items/{id}/photos/{n}` их не отдаёт). Это адрес `MyItem.photo`.
+         *     Не своя, снятая, нет такой или у вещи нет фото — 404.
+         */
+        get: operations["getMyItemPhoto"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -263,6 +385,36 @@ export interface components {
             /** @example #141012 */
             hex: string;
         };
+        /** @description Правила формы «Разместить» — единый источник для сайта и бота. */
+        ListingRules: {
+            /** @example 3 */
+            photosMin: number;
+            /** @example 6 */
+            photosMax: number;
+            /**
+             * @description Предел одного файла в `POST /api/uploads`, МБ.
+             * @example 10
+             */
+            uploadMaxMb: number;
+            /**
+             * @description Подсказки аренды — проценты от цены в магазине (округление до 100 ₽).
+             * @example [
+             *       10,
+             *       15,
+             *       20
+             *     ]
+             */
+            rentPercents: number[];
+            /**
+             * @description Подсказки залога — проценты от цены в магазине (округление до 100 ₽).
+             * @example [
+             *       30,
+             *       50,
+             *       70
+             *     ]
+             */
+            depositPercents: number[];
+        };
         Config: {
             /** @example На вечер */
             brand: string;
@@ -305,6 +457,7 @@ export interface components {
             demo: boolean;
             /** @description Доступен вход без Telegram (`POST /api/auth/dev`). */
             devAuth: boolean;
+            listing: components["schemas"]["ListingRules"];
         };
         /**
          * @description Цвет из палитры фильтра или `other` (всё, что выставлено через бота).
@@ -435,6 +588,106 @@ export interface components {
             token: string;
             user: components["schemas"]["User"];
         };
+        Upload: {
+            /**
+             * @description Передаётся в `NewItem.photos`.
+             * @example k3J9xQm2Lp0aZr7TvW1yBc
+             */
+            id: string;
+            /**
+             * @description Превью для формы (`getUpload`), доступно только автору.
+             * @example /api/uploads/k3J9xQm2Lp0aZr7TvW1yBc
+             */
+            url: string;
+        };
+        MyItem: {
+            /** Format: int64 */
+            id: number;
+            title: string;
+            brand: string;
+            size: string;
+            priceRent: number;
+            /**
+             * @description Адрес обложки — `getMyItemPhoto` (открывается и для вещи на проверке — её владелице); пусто — фото нет.
+             * @example /api/me/items/42/photo
+             */
+            photo: string;
+            /**
+             * @description `pending` — на проверке, `active` — в каталоге, `rejected` — не прошла проверку.
+             * @enum {string}
+             */
+            status: "pending" | "active" | "rejected";
+            /** @description Сколько раз сдана. */
+            rentals: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @description Замеры платья в сантиметрах, каждый 30–250 или null (не указан). */
+        NewItemMeasurements: {
+            bust: number | null;
+            waist: number | null;
+            hips: number | null;
+            length: number | null;
+        };
+        /** @description Форма «Разместить» (шаги 1–2). Категория с сайта — всегда платье (`dress`). */
+        NewItem: {
+            /** @description id загрузок по порядку; первое — обложка. От `listing.photosMin` до `listing.photosMax` (из `/api/config`). */
+            photos: string[];
+            /**
+             * @description Название, 2–80 символов.
+             * @example Атласное платье с разрезом
+             */
+            title: string;
+            /**
+             * @description Бренд, до 60 символов; пусто — без бренда.
+             * @example Rasario
+             */
+            brand: string;
+            /** @enum {string} */
+            size: "XS" | "S" | "M" | "L" | "XL";
+            /**
+             * @description Цвет из палитры фильтра (`/api/config` → `colors`).
+             * @enum {string}
+             */
+            color: "black" | "white" | "berry" | "pink" | "blue" | "green" | "beige" | "silver";
+            /**
+             * @description `new_tag` — с биркой, `worn_few` — 1–2 выхода, `has_flaws` — есть нюансы (тогда `notes` обязательны).
+             * @enum {string}
+             */
+            condition: "new_tag" | "worn_few" | "has_flaws";
+            /** @description Нюансы и комментарий владелицы, до 1000 символов. Обязательны при `has_flaws`. */
+            notes: string;
+            measurements: components["schemas"]["NewItemMeasurements"];
+            /**
+             * @description Цена в магазине, ₽, 1 000–2 000 000. От неё — подсказки аренды и залога. Правила цен — одни с ботом.
+             * @example 30000
+             */
+            priceRetail: number;
+            /**
+             * @description Аренда за вечер, ₽, 500–100 000 и меньше `priceRetail`.
+             * @example 4500
+             */
+            priceRent: number;
+            /**
+             * @description Залог, ₽, 0–2 000 000 (0 — без залога) и не больше `priceRetail`.
+             * @example 15000
+             */
+            deposit: number;
+            /**
+             * @description Метро для встречи, 2–60 символов.
+             * @example Кропоткинская
+             */
+            metro: string;
+        };
+        Created: {
+            /** Format: int64 */
+            id: number;
+            /**
+             * @description `pending` — на проверке, пока у владелицы нет одобренной вещи; без админов — сразу `active` (в каталоге).
+             * @enum {string}
+             */
+            status: "pending" | "active";
+        };
     };
     responses: {
         /** @description Битый JSON или неверная форма тела (`bad_request`). */
@@ -564,10 +817,99 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
+        /**
+         * @description Тело не `multipart/form-data`, битое или шло дольше 60 секунд (`bad_request`); нет поля `file`, это не картинка
+         *     или исходник за пределами (мегапиксели, сторона, соотношение сторон, тяжёлый формат) — `validation`,
+         *     причина в `fields.file`.
+         */
+        UploadBadRequest: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description Уже 30 неприложенных загрузок (`conflict`); место освобождается, когда загрузку прикладывают к вещи или она истекает. */
+        TooManyUploads: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": "too many pending uploads",
+                 *       "code": "conflict"
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description Файл больше `listing.uploadMaxMb` МБ (`too_large`). */
+        UploadTooLarge: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": "request too large",
+                 *       "code": "too_large"
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description Все обработчики фото заняты (`unavailable`) — повторить чуть позже. */
+        UploadBusy: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": "too many photos are being processed, try again later",
+                 *       "code": "unavailable"
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description Ошибки полей (`validation`, по полю — в `fields`) или битый JSON (`bad_request`). */
+        ItemBadRequest: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description Действие уже выполнено или недоступно в текущем статусе (`conflict`). */
+        Conflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": "item is already removed",
+                 *       "code": "conflict"
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
     };
     parameters: {
         /** @description id вещи. Не число, нет такой или не в каталоге (на проверке, снята) — 404. */
         ItemID: number;
+        /** @description id загрузки из ответа `uploadPhoto`. */
+        UploadID: string;
+        /**
+         * @description id своей вещи в любом статусе — в каталоге, на проверке или отклонённой (в отличие от публичного `ItemID`).
+         *     Не число, нет такой или не своя — 404 (чужие вещи не отличить от несуществующих). Снятая: удаление — `409`, обложка — 404.
+         */
+        MyItemID: number;
     };
     requestBodies: never;
     headers: {
@@ -879,6 +1221,172 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             500: components["responses"]["Internal"];
+        };
+    };
+    uploadPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Фото сохранено. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Upload"];
+                };
+            };
+            400: components["responses"]["UploadBadRequest"];
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["TooManyUploads"];
+            413: components["responses"]["UploadTooLarge"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["UploadBusy"];
+        };
+    };
+    getUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description id загрузки из ответа `uploadPhoto`. */
+                id: components["parameters"]["UploadID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Картинка (`Cache-Control: private, no-cache`). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listMyItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Список. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["MyItem"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    createItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewItem"];
+            };
+        };
+        responses: {
+            /** @description Вещь создана. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Created"];
+                };
+            };
+            400: components["responses"]["ItemBadRequest"];
+            401: components["responses"]["Unauthorized"];
+            413: components["responses"]["TooLarge"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    removeMyItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description id своей вещи в любом статусе — в каталоге, на проверке или отклонённой (в отличие от публичного `ItemID`).
+                 *     Не число, нет такой или не своя — 404 (чужие вещи не отличить от несуществующих). Снятая: удаление — `409`, обложка — 404.
+                 */
+                id: components["parameters"]["MyItemID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Снята. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    getMyItemPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description id своей вещи в любом статусе — в каталоге, на проверке или отклонённой (в отличие от публичного `ItemID`).
+                 *     Не число, нет такой или не своя — 404 (чужие вещи не отличить от несуществующих). Снятая: удаление — `409`, обложка — 404.
+                 */
+                id: components["parameters"]["MyItemID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Картинка (`Cache-Control: private, no-cache`). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
 }
