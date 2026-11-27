@@ -1,20 +1,34 @@
 import { useAuth } from '@/features/auth'
-import { ComingSoon, Eyebrow, Screen, TextButton, Title } from '@/shared/ui'
+import { clearListingDraft } from '@/features/listing-create'
+import { Wardrobe } from '@/features/wardrobe'
+import { Eyebrow, Screen, TextButton, Title } from '@/shared/ui'
 import s from './ProfilePage.module.css'
 
+// ProfilePage — профиль: «Мой гардероб» и (дальше) «Мои сделки».
 export function ProfilePage() {
   const { user, logout } = useAuth()
   const name = [user?.firstName, user?.lastName].filter(Boolean).join(' ')
+  // выход стирает черновик «Разместить»: на этом устройстве может войти другой человек
+  const signOut = () => {
+    if (user) clearListingDraft(user.id)
+    void logout()
+  }
   return (
     <Screen>
       <header className={s.head}>
-        <Eyebrow tone="muted">Профиль{name && ` · ${name}`}</Eyebrow>
-        <Title size="l">Мои сделки</Title>
+        <div className={s.top}>
+          <Eyebrow tone="muted">Профиль{name && ` · ${name}`}</Eyebrow>
+          <TextButton caps tone="muted" onClick={signOut}>
+            Выйти
+          </TextButton>
+        </div>
+        <Title size="l">Мой гардероб</Title>
       </header>
-      <ComingSoon>Сделки, где вы берёте и сдаёте платья, заработок и рейтинг.</ComingSoon>
-      <TextButton tone="muted" className={s.logout} onClick={() => void logout()}>
-        Выйти
-      </TextButton>
+      <Wardrobe />
+      {/*
+        Место для «Мои сделки» — зона Ростислава: виджет из features/my-deals (экспорт через его index.ts).
+        Подключить здесь, под гардеробом: <MyDeals />. Сделки, заработок и рейтинг — внутри виджета.
+      */}
     </Screen>
   )
 }

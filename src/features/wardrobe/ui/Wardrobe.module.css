@@ -1,0 +1,94 @@
+.list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0 var(--gutter);
+  list-style: none;
+}
+
+/* список получает фокус только программно (после «Снять») — рамка не нужна */
+.list:focus {
+  outline: none;
+}
+
+/* строка: платье слева, статус и «Снять» справа, подтверждение — под ними во всю ширину */
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-4);
+  padding: var(--space-4) 0;
+  border-bottom: var(--hairline);
+}
+
+.main {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  color: var(--c-ink);
+  text-decoration: none;
+}
+
+.thumb {
+  flex: none;
+  width: 48px;
+  height: 64px;
+}
+
+.text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.meta {
+  color: var(--c-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+/* «Снять» под статусом: касание 44px, но строка не раздувается */
+.side > button {
+  padding: var(--space-2) 0 0;
+}
+
+.confirm {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-4);
+  margin-top: var(--space-3);
+  padding: 0 var(--space-4);
+  background: var(--c-powder);
+}
+
+.question {
+  flex: 1 0 100%;
+  padding-top: var(--space-3);
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-6) var(--gutter) 0;
+}
+
+.error {
+  padding: var(--space-4) var(--gutter) 0;
+  color: var(--c-berry);
+}
