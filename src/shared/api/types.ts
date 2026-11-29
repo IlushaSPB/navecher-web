@@ -1,33 +1,35 @@
 // Типы ответов API. Источник правды — navecher-api/api/openapi.yaml:
 // schema.gen.ts генерирует `npm run api:types` (руками не править), здесь — короткие имена для кода.
+// Имя типа = имя схемы в контракте: одно слово на понятие во фронте, бэке и спеке.
 import type { components } from './schema.gen'
 
 type S = components['schemas']
 
+export type SiteConfig = S['SiteConfig']
 export type Category = S['Category']
-export type Size = S['SizeCount']
-export type ColorOption = S['Color']
-export type SiteConfig = S['Config']
+export type SizeCount = S['SizeCount']
+export type Color = S['Color']
 
 export type User = S['User']
-export type Session = S['Login']
+export type Login = S['Login']
 // Пользователь из Telegram Login Widget — отправляется на сервер как есть, сервер проверяет hash.
-export type TelegramWidgetUser = S['WidgetUser']
+export type WidgetUser = S['WidgetUser']
 
 // ItemPreview — платье в ленте. photo — адрес обложки, пусто — фото нет.
-export type ItemPreview = S['ItemCard']
+export type ItemPreview = S['ItemPreview']
 export type ItemsPage = S['ItemsPage']
 export type ItemColor = S['ItemColor']
-export type ItemCondition = S['ItemDetail']['condition']
+export type ItemCondition = S['Item']['condition']
 // Measurements — замеры в сантиметрах; если чисел нет, text — как написала владелица.
 export type Measurements = S['Measurements']
-export type ItemOwner = S['Owner']
+export type ItemOwner = S['ItemOwner']
 // Item — карточка платья целиком.
-export type Item = S['ItemDetail']
+export type Item = S['Item']
 // Availability — занятые вечера платья за месяц.
 export type Availability = S['Availability']
 
-// ItemsQuery — фильтры ленты; пустые не отправляются. date — YYYY-MM-DD, не раньше сегодня.
+// ItemsQuery — query GET /api/items (listItems); пустые не отправляются. date — YYYY-MM-DD, не раньше сегодня.
+// Не выводим из контракта: size и color здесь — строки из адреса, в контракте — перечисления.
 export type ItemsQuery = {
   date?: string
   size?: string
@@ -37,15 +39,17 @@ export type ItemsQuery = {
   offset?: number
 }
 
-// Размещение платья (listing). ListingRules — правила формы из /api/config → listing.
+// Размещение платья (listing). ListingRules — правила формы из /api/config → listing, limits — пределы полей.
 export type ListingRules = S['ListingRules']
+export type ListingLimits = S['ListingLimits']
+export type Range = S['Range']
 // Upload — загруженное фото: id уходит в NewItem.photos, url — превью только для автора.
 export type Upload = S['Upload']
 // NewItem — тело «Разместить платье»; NewItemMeasurements — замеры числами или null.
 export type NewItem = S['NewItem']
 export type NewItemMeasurements = S['NewItemMeasurements']
 export type ItemSize = NewItem['size']
-export type CreatedItem = S['Created']
+export type CreatedItem = S['CreatedItem']
 // MyItem — вещь в «Моём гардеробе» со статусом проверки.
 export type MyItem = S['MyItem']
 export type MyItemStatus = MyItem['status']

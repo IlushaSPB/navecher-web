@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw'
-import type { CreatedItem, MyItem, NewItem, Upload } from '../types'
+import type { CreatedItem, MyItem, NewItem, Range, Upload } from '../types'
 import {
   addMockUpload,
   addMyItem,
@@ -13,17 +13,17 @@ import {
   uploadUrl,
   uploadUsable,
 } from './fixtures/listing'
+import { mockConfig } from './config'
 import { apiError, isSignedIn, readId } from './respond'
 
-const SIZES = ['XS', 'S', 'M', 'L', 'XL']
-const COLORS = ['black', 'white', 'berry', 'pink', 'blue', 'green', 'beige', 'silver']
 const CONDITIONS = ['new_tag', 'worn_few', 'has_flaws']
 const MEASURES = ['bust', 'waist', 'hips', 'length'] as const
 
-const between = (v: unknown, min: number, max: number) => Number.isInteger(v) && Number(v) >= min && Number(v) <= max
+const between = (v: unknown, { min, max }: Range) => Number.isInteger(v) && Number(v) >= min && Number(v) <= max
 // длины, как у сервера, — в символах Unicode, а не в UTF-16
 const chars = (v: string) => [...v.trim()].length
-const textLen = (v: unknown, min: number, max: number) => typeof v === 'string' && chars(v) >= min && chars(v) <= max
+const textLen = (v: unknown, range: Range) => typeof v === 'string' && between(chars(v), range)
+const range = (r: Range) => `${r.min}-${r.max}`
 
 // normalize — что сервер правит до проверки: размер — верхним регистром, «м.» перед станцией убирает.
 function normalize(b: Partial<NewItem>): Partial<NewItem> {
@@ -36,28 +36,33 @@ function normalize(b: Partial<NewItem>): Partial<NewItem> {
 
 type Check = [field: string, ok: boolean, reason: string]
 
-// validate — те же правила, что у сервера; ключи ошибок — как в теле запроса.
+// validate — те же правила, что у сервера (пределы — LISTING_RULES); ключи ошибок — как в теле запроса.
 function validate(b: Partial<NewItem>): Record<string, string> {
   const photos = Array.isArray(b.photos) ? b.photos : []
-  const { photosMin, photosMax } = LISTING_RULES
+  const { photosMin, photosMax, limits } = LISTING_RULES
+  const { sizesAll, colors } = mockConfig()
   const checks: Check[] = [
-    ['photos', photos.length >= photosMin && photos.length <= photosMax, `need ${photosMin}-${photosMax} photos`],
+    ['photos', between(photos.length, { min: photosMin, max: photosMax }), `need ${photosMin}-${photosMax} photos`],
     ['photos', new Set(photos).size === photos.length, 'duplicate upload'],
     ['photos', photos.every(uploadUsable), 'unknown or used upload'],
-    ['title', textLen(b.title, 2, 80), 'must be 2-80 characters'],
-    ['brand', typeof b.brand === 'string' && chars(b.brand) <= 60, 'must be at most 60 characters'],
-    ['size', SIZES.includes(String(b.size)), 'unknown size'],
-    ['color', COLORS.includes(String(b.color)), 'unknown color'],
+    ['title', textLen(b.title, limits.title), `must be ${range(limits.title)} characters`],
+    ['brand', textLen(b.brand, limits.brand), `must be at most ${limits.brand.max} characters`],
+    ['size', sizesAll.includes(String(b.size)), 'unknown size'],
+    ['color', colors.some((c) => c.id === b.color), 'unknown color'],
     ['condition', CONDITIONS.includes(String(b.condition)), 'unknown condition'],
-    ['notes', typeof b.notes === 'string' && chars(b.notes) <= 1000, 'must be at most 1000 characters'],
-    ['notes', b.condition !== 'has_flaws' || textLen(b.notes, 1, 1000), 'required for has_flaws'],
-    ['priceRetail', between(b.priceRetail, 1000, 2_000_000), 'must be 1000-2000000'],
-    ['priceRent', between(b.priceRent, 500, 100_000), 'must be 500-100000'],
-    ['deposit', between(b.deposit, 0, 2_000_000), 'must be 0-2000000'],
-    ['metro', textLen(b.metro, 2, 60), 'must be 2-60 characters'],
+    ['notes', textLen(b.notes, limits.notes), `must be at most ${limits.notes.max} characters`],
+    ['notes', b.condition !== 'has_flaws' || textLen(b.notes, { ...limits.notes, min: 1 }), 'required for has_flaws'],
+    ['priceRetail', between(b.priceRetail, limits.priceRetail), `must be ${range(limits.priceRetail)}`],
+    ['priceRent', between(b.priceRent, limits.priceRent), `must be ${range(limits.priceRent)}`],
+    ['deposit', between(b.deposit, limits.deposit), `must be ${range(limits.deposit)}`],
+    ['metro', textLen(b.metro, limits.metro), `must be ${range(limits.metro)} characters`],
     ...MEASURES.map((k): Check => {
       const v = b.measurements?.[k] ?? null
-      return [`measurements.${k}`, v === null || between(v, 30, 250), 'must be 30-250 or null']
+      return [
+        `measurements.${k}`,
+        v === null || between(v, limits.measurement),
+        `must be ${range(limits.measurement)} or null`,
+      ]
     }),
   ]
   const fields: Record<string, string> = {}
@@ -68,8 +73,8 @@ function validate(b: Partial<NewItem>): Record<string, string> {
 const unauthorized = () => apiError(401, 'unauthorized', 'not signed in')
 
 export const listingHandlers = [
-  http.post('/api/uploads', async ({ request }) => {
-    if (!isSignedIn(request)) return unauthorized()
+  http.post('/api/uploads', async ({ request, cookies }) => {
+    if (!isSignedIn(request, cookies)) return unauthorized()
     const file = (await request.formData()).get('file')
     if (!(file instanceof Blob) || file.size === 0) {
       return apiError(400, 'validation', 'invalid upload', { file: 'required image' })
@@ -80,8 +85,8 @@ export const listingHandlers = [
   }),
 
   // Превью — только автору (с токеном); загрузку, уже приложенную к вещи, сервер не отдаёт — 404.
-  http.get('/api/uploads/:id', ({ request, params }) => {
-    if (!isSignedIn(request)) return unauthorized()
+  http.get('/api/uploads/:id', ({ request, cookies, params }) => {
+    if (!isSignedIn(request, cookies)) return unauthorized()
     const blob = uploadPreview(String(params.id))
     if (!blob) return apiError(404, 'not_found', 'upload not found')
     return new HttpResponse(blob, { headers: { 'Content-Type': blob.type || 'image/jpeg' } })
@@ -94,20 +99,20 @@ export const listingHandlers = [
     return new HttpResponse(blob, { headers: { 'Content-Type': blob.type || 'image/jpeg' } })
   }),
 
-  http.get('/api/me/items', ({ request }) =>
-    isSignedIn(request) ? HttpResponse.json<{ items: MyItem[] }>({ items: myItems() }) : unauthorized(),
+  http.get('/api/me/items', ({ request, cookies }) =>
+    isSignedIn(request, cookies) ? HttpResponse.json<{ items: MyItem[] }>({ items: myItems() }) : unauthorized(),
   ),
 
-  http.get('/api/me/items/:id/photo', ({ request, params }) => {
-    if (!isSignedIn(request)) return unauthorized()
+  http.get('/api/me/items/:id/photo', ({ request, cookies, params }) => {
+    if (!isSignedIn(request, cookies)) return unauthorized()
     const upload = myItemCover(readId(params.id) ?? 0)
     const blob = upload ? findUpload(upload) : undefined
     if (!blob) return apiError(404, 'not_found', 'photo not found')
     return new HttpResponse(blob, { headers: { 'Content-Type': blob.type || 'image/jpeg' } })
   }),
 
-  http.post('/api/me/items', async ({ request }) => {
-    if (!isSignedIn(request)) return unauthorized()
+  http.post('/api/me/items', async ({ request, cookies }) => {
+    if (!isSignedIn(request, cookies)) return unauthorized()
     const body = normalize((await request.json()) as Partial<NewItem>)
     const fields = validate(body)
     if (Object.keys(fields).length) return apiError(400, 'validation', 'invalid item', fields)
@@ -115,8 +120,8 @@ export const listingHandlers = [
     return HttpResponse.json<CreatedItem>({ id, status: status === 'active' ? 'active' : 'pending' }, { status: 201 })
   }),
 
-  http.delete('/api/me/items/:id', ({ request, params }) => {
-    if (!isSignedIn(request)) return unauthorized()
+  http.delete('/api/me/items/:id', ({ request, cookies, params }) => {
+    if (!isSignedIn(request, cookies)) return unauthorized()
     const result = removeMyItem(readId(params.id) ?? 0)
     if (result === 'gone') return apiError(409, 'conflict', 'item is already removed')
     if (result === 'missing') return apiError(404, 'not_found', 'item not found')

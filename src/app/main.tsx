@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@/shared/styles/fonts'
 import '@/shared/styles/global.css'
+import { dropLegacyToken } from '@/shared/api'
 import { initMiniApp } from '@/shared/telegram'
 import { App } from './App'
 
@@ -13,8 +14,10 @@ async function enableMocks() {
   await startMockWorker()
 }
 
-// Внутри Telegram — сразу готовность, полный экран и цвет шапки; на сайте ничего не делает.
+// Внутри Telegram — сразу убрать initData из адреса, готовность, полный экран и цвет шапки; на сайте ничего не делает.
 initMiniApp()
+// токен прошлых версий из localStorage — больше не храним
+dropLegacyToken()
 
 void enableMocks().then(() =>
   createRoot(document.getElementById('root')!).render(

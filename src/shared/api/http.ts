@@ -15,9 +15,11 @@ export type RequestOptions = {
 type HttpDeps = { getToken: () => string | null }
 
 // Адрес запроса — абсолютный от текущей страницы (так его понимает и fetch в тестах).
+// Только свой сайт: кука и Bearer-токен не должны уйти на чужой адрес, даже если он пришёл в данных.
 // Пустые значения в query не отправляем: category= и size= сервер понимает как «все».
 function buildUrl(path: string, query?: Query) {
   const url = new URL(path, window.location.href)
+  if (url.origin !== window.location.origin) throw new Error(`cross-origin request blocked: ${url.origin}`)
   for (const [k, v] of Object.entries(query ?? {})) if (v !== undefined && v !== '') url.searchParams.set(k, String(v))
   return url.href
 }
@@ -34,7 +36,7 @@ async function readBody(res: Response, as: RequestOptions['as']): Promise<unknow
   }
 }
 
-// createHttpClient — JSON поверх fetch: cookie сессии, Bearer-токен, типизированные ошибки.
+// createHttpClient — JSON поверх fetch: кука сессии (сайт), Bearer-токен (Mini App), типизированные ошибки.
 export function createHttpClient({ getToken }: HttpDeps) {
   return async function request<T>(
     path: string,
@@ -42,17 +44,20 @@ export function createHttpClient({ getToken }: HttpDeps) {
   ): Promise<T> {
     const form = body instanceof FormData
     const headers: Record<string, string> = { Accept: as === 'blob' ? '*/*' : 'application/json' }
-    // у multipart заголовок с границей частей ставит сам fetch
-    if (body !== undefined && !form) headers['Content-Type'] = 'application/json'
+    // Сервер (защита от CSRF) принимает меняющие запросы только с JSON — даже DELETE и POST без тела.
+    // У multipart заголовок с границей частей ставит сам fetch.
+    if ((method !== 'GET' || body !== undefined) && !form) headers['Content-Type'] = 'application/json'
     const token = getToken()
     if (token) headers.Authorization = `Bearer ${token}`
 
+    const url = buildUrl(path, query) // чужой адрес — ошибка сразу, не NetworkError
+    const payload = form || body === undefined ? body : JSON.stringify(body)
     let res: Response
     try {
-      res = await fetch(buildUrl(path, query), {
+      res = await fetch(url, {
         method,
         headers,
-        body: body === undefined ? undefined : form ? body : JSON.stringify(body),
+        body: payload,
         credentials: 'include',
         signal,
       })

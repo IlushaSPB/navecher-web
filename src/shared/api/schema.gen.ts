@@ -109,6 +109,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/telegram": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Вход на сайте через Telegram Login Widget (переход)
+         * @description Адрес для `data-auth-url` виджета: `https://<сайт>/api/auth/telegram?next=<путь>`. Telegram сам дописывает
+         *     к нему поля пользователя (`id`, `first_name`, `last_name`, `username`, `photo_url`, `auth_date`, `hash`)
+         *     и переводит туда браузер. Подпись проверяется по всем параметрам, кроме `next`; данные старше суток
+         *     не принимаются. Успех — кука `nv_session` и `302` на `next`, если это путь этого же сайта
+         *     (начинается с одного `/`, без `//`, `\` и управляющих символов), иначе на `/`.
+         *     Любая ошибка (подпись, срок, повтор параметра, нет BOT_TOKEN) — `302` на `/login?error=auth`.
+         *     Тела у ответа нет. Предел частоты — как у всех `/api/auth/…` (`429`).
+         */
+        get: operations["loginWidgetRedirect"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/telegram/widget": {
         parameters: {
             query?: never;
@@ -121,7 +147,8 @@ export interface paths {
         /**
          * Вход на сайте через Telegram Login Widget
          * @description Тело — объект `user` из колбэка виджета как есть. Подпись проверяется токеном бота;
-         *     данные старше суток не принимаются. Ответ ставит куку `nv_session`.
+         *     данные старше суток не принимаются. Ответ ставит куку `nv_session`; токена в теле нет — сайту хватает
+         *     HttpOnly-куки. Основной способ для сайта — переход `GET /api/auth/telegram`.
          */
         post: operations["loginWidget"];
         delete?: never;
@@ -142,7 +169,7 @@ export interface paths {
         /**
          * Вход в Telegram Mini App
          * @description Тело — `{"initData": window.Telegram.WebApp.initData}` (строка запроса как есть). Подпись проверяется
-         *     токеном бота; данные старше суток не принимаются. В Mini App куки ненадёжны — дальше токен из ответа
+         *     токеном бота; данные старше часа не принимаются. В Mini App куки ненадёжны — дальше токен из ответа
          *     шлют в `Authorization: Bearer`.
          */
         post: operations["loginWebApp"];
@@ -187,6 +214,26 @@ export interface paths {
          * @description Удаляет сессию (из заголовка или куки) и стирает куку. Без сессии — тоже `204`.
          */
         post: operations["logout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/logout-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Выход на всех устройствах
+         * @description Удаляет все сессии вошедшего (сайт, Mini App, другие браузеры) и стирает куку. Тела нет.
+         */
+        post: operations["logoutAll"];
         delete?: never;
         options?: never;
         head?: never;
@@ -284,7 +331,8 @@ export interface paths {
          *     в каталог (`active`). Без админов (проверка выключена) — сразу в каталог. Правило одно с ботом.
          *     Все ошибки полей — одним ответом `400 validation` с `fields` (ключи — как в теле: `photos`, `title`,
          *     `measurements.bust`…). Чужая, удалённая, истёкшая или уже использованная загрузка — ошибка поля `photos`.
-         *     Битый JSON — `400 bad_request`.
+         *     Битый JSON — `400 bad_request`. Не больше 20 вещей за сутки на владелицу (сайт и бот вместе, снятые
+         *     тоже считаются) — иначе `409 conflict` «too many items today».
          */
         post: operations["createItem"];
         delete?: never;
@@ -348,7 +396,7 @@ export interface components {
              */
             error: string;
             /** @enum {string} */
-            code: "bad_request" | "validation" | "unauthorized" | "forbidden" | "not_found" | "conflict" | "too_large" | "unavailable" | "internal";
+            code: "bad_request" | "validation" | "unauthorized" | "forbidden" | "not_found" | "conflict" | "too_large" | "too_many_requests" | "unavailable" | "internal";
             /**
              * @description Только у `validation` — поле запроса (как в JSON или query) → что не так.
              * @example {
@@ -385,7 +433,28 @@ export interface components {
             /** @example #141012 */
             hex: string;
         };
-        /** @description Правила формы «Разместить» — единый источник для сайта и бота. */
+        /** @description Допустимые значения от `min` до `max` включительно. */
+        Range: {
+            /** @example 2 */
+            min: number;
+            /** @example 80 */
+            max: number;
+        };
+        /**
+         * @description Пределы полей `NewItem` — те же, что проверяет сервер. Длина текста — в символах Unicode после обрезки пробелов
+         *     (у метро — ещё и без «м.»), замеры — в см, цены — в рублях.
+         */
+        ListingLimits: {
+            title: components["schemas"]["Range"];
+            brand: components["schemas"]["Range"];
+            notes: components["schemas"]["Range"];
+            metro: components["schemas"]["Range"];
+            measurement: components["schemas"]["Range"];
+            priceRetail: components["schemas"]["Range"];
+            priceRent: components["schemas"]["Range"];
+            deposit: components["schemas"]["Range"];
+        };
+        /** @description Правила формы «Разместить» — единый источник для сайта и бота (internal/listing/rules.go). */
         ListingRules: {
             /** @example 3 */
             photosMin: number;
@@ -414,8 +483,9 @@ export interface components {
              *     ]
              */
             depositPercents: number[];
+            limits: components["schemas"]["ListingLimits"];
         };
-        Config: {
+        SiteConfig: {
             /** @example На вечер */
             brand: string;
             /** @example Москва */
@@ -446,6 +516,11 @@ export interface components {
              * @example 13000
              */
             priceMaxBound: number;
+            /**
+             * @description Шаг ползунка цены, ₽; он же его нижний край. `priceMaxBound` всегда кратен шагу.
+             * @example 500
+             */
+            priceStep: number;
             today: components["schemas"]["Date"];
             /** @description Сколько активных вещей в городе. */
             total: number;
@@ -464,7 +539,7 @@ export interface components {
          * @enum {string}
          */
         ItemColor: "black" | "white" | "berry" | "pink" | "blue" | "green" | "beige" | "silver" | "other";
-        ItemCard: {
+        ItemPreview: {
             /** Format: int64 */
             id: number;
             /** @description Название; нет — бренд; нет — категория. */
@@ -485,7 +560,7 @@ export interface components {
             /** @description Сколько всего вещей под фильтром. */
             total: number;
             /** @description Страница; пустая — `[]`, не null. */
-            items: components["schemas"]["ItemCard"][];
+            items: components["schemas"]["ItemPreview"][];
         };
         /** @description Замеры вещи в см (null — не указан) и замеры владелицы свободным текстом, как их пишут в боте. */
         Measurements: {
@@ -497,7 +572,7 @@ export interface components {
             text: string;
         };
         /** @description Публичное о владелице — без Telegram id, username и фамилии целиком. */
-        Owner: {
+        ItemOwner: {
             /**
              * @description Имя и первая буква фамилии; без имени — «Владелица».
              * @example Мария В.
@@ -511,7 +586,7 @@ export interface components {
             /** @description Состоявшихся аренд по всем её вещам. */
             rentals: number;
         };
-        ItemDetail: {
+        Item: {
             /** Format: int64 */
             id: number;
             title: string;
@@ -542,7 +617,7 @@ export interface components {
             /** @description Адреса всех фото по порядку. */
             photos: string[];
             demo: boolean;
-            owner: components["schemas"]["Owner"];
+            owner: components["schemas"]["ItemOwner"];
         };
         Availability: {
             /**
@@ -582,6 +657,9 @@ export interface components {
             photoUrl: string;
             /** @description У владелицы уже есть проверенная вещь — следующие публикуются сразу. */
             approved: boolean;
+        };
+        WidgetLogin: {
+            user: components["schemas"]["User"];
         };
         Login: {
             /** @description Токен сессии для `Authorization: Bearer` (43 символа base64url). */
@@ -679,7 +757,7 @@ export interface components {
              */
             metro: string;
         };
-        Created: {
+        CreatedItem: {
             /** Format: int64 */
             id: number;
             /**
@@ -783,6 +861,40 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
+        /**
+         * @description Запрос с чужого сайта (`forbidden`): `Origin` другого хоста, `Sec-Fetch-Site: cross-site`
+         *     или тело не `application/json`.
+         */
+        Forbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": "unsupported content type",
+                 *       "code": "forbidden"
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description Слишком часто с одного IP (`too_many_requests`); повторить через `Retry-After` секунд. */
+        TooManyRequests: {
+            headers: {
+                "Retry-After": components["headers"]["RetryAfter"];
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": "too many requests",
+                 *       "code": "too_many_requests"
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
         /** @description Сбой на сервере (`internal`), подробности — только в логах. */
         Internal: {
             headers: {
@@ -798,6 +910,25 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
+        /** @description Вошли на сайте. Сессия — только в куке (HttpOnly), токена в теле нет. */
+        WidgetLogin: {
+            headers: {
+                "Set-Cookie": components["headers"]["SetSessionCookie"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["WidgetLogin"];
+            };
+        };
+        /** @description Подпись Telegram не сошлась или данные устарели — виджет старше суток, initData старше часа (`unauthorized`). */
+        AuthRejected: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
         /** @description Вошли. Токен показывается один раз; в базе хранится только его SHA-256. */
         Login: {
             headers: {
@@ -806,15 +937,6 @@ export interface components {
             };
             content: {
                 "application/json": components["schemas"]["Login"];
-            };
-        };
-        /** @description Подпись Telegram не сошлась или данные старше суток (`unauthorized`). */
-        AuthRejected: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": components["schemas"]["Error"];
             };
         };
         /**
@@ -838,7 +960,7 @@ export interface components {
             content: {
                 /**
                  * @example {
-                 *       "error": "too many pending uploads",
+                 *       "error": "too many unclaimed uploads",
                  *       "code": "conflict"
                  *     }
                  */
@@ -915,6 +1037,8 @@ export interface components {
     headers: {
         /** @description `nv_session=<token>; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax` (+ `Secure`, если SESSION_COOKIE_SECURE). */
         SetSessionCookie: string;
+        /** @description Через сколько секунд можно повторить. */
+        RetryAfter: number;
     };
     pathItems: never;
 }
@@ -935,7 +1059,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Config"];
+                    "application/json": components["schemas"]["SiteConfig"];
                 };
             };
             500: components["responses"]["Internal"];
@@ -994,7 +1118,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ItemDetail"];
+                    "application/json": components["schemas"]["Item"];
                 };
             };
             404: components["responses"]["NotFound"];
@@ -1076,6 +1200,38 @@ export interface operations {
             500: components["responses"]["Internal"];
         };
     };
+    loginWidgetRedirect: {
+        parameters: {
+            query: {
+                /** @description Куда вернуть после входа — путь этого сайта, например `/me/items`. */
+                next?: string;
+                id: number;
+                first_name?: string;
+                last_name?: string;
+                username?: string;
+                photo_url?: string;
+                auth_date: number;
+                hash: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Переход на `next` (вошли) или на `/login?error=auth` (не вошли). */
+            302: {
+                headers: {
+                    /** @description `next` при успехе (или `/`), `/login?error=auth` при ошибке. */
+                    Location?: string;
+                    "Set-Cookie": components["headers"]["SetSessionCookie"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
     loginWidget: {
         parameters: {
             query?: never;
@@ -1089,7 +1245,7 @@ export interface operations {
             };
         };
         responses: {
-            200: components["responses"]["Login"];
+            200: components["responses"]["WidgetLogin"];
             /** @description Битый JSON, больше 16 полей или поле не строка и не число (`bad_request`). */
             400: {
                 headers: {
@@ -1106,7 +1262,9 @@ export interface operations {
                 };
             };
             401: components["responses"]["AuthRejected"];
+            403: components["responses"]["Forbidden"];
             413: components["responses"]["TooLarge"];
+            429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
         };
@@ -1130,7 +1288,9 @@ export interface operations {
             200: components["responses"]["Login"];
             400: components["responses"]["BadRequest"];
             401: components["responses"]["AuthRejected"];
+            403: components["responses"]["Forbidden"];
             413: components["responses"]["TooLarge"];
+            429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
         };
@@ -1175,8 +1335,10 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             413: components["responses"]["TooLarge"];
+            429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
         };
     };
@@ -1198,6 +1360,32 @@ export interface operations {
                 };
                 content?: never;
             };
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    logoutAll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Все сессии удалены. */
+            204: {
+                headers: {
+                    /** @description `nv_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax` — кука стёрта. */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
         };
     };
@@ -1324,11 +1512,27 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Created"];
+                    "application/json": components["schemas"]["CreatedItem"];
                 };
             };
             400: components["responses"]["ItemBadRequest"];
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description За последние сутки уже выставлено 20 вещей (`conflict`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": "too many items today",
+                     *       "code": "conflict"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             413: components["responses"]["TooLarge"];
             500: components["responses"]["Internal"];
         };

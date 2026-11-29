@@ -1,6 +1,7 @@
 import { HttpResponse } from 'msw'
 import type { ApiErrorCode } from '../errors'
 import { MOCK_TOKEN } from './fixtures/user'
+import { hasMockSessionCookie } from './session'
 
 // apiError — ответ-ошибка в формате API: {"error", "code", "fields"}.
 export const apiError = (status: number, code: ApiErrorCode, error: string, fields?: Record<string, string>) =>
@@ -12,5 +13,6 @@ export function readId(raw: string | readonly string[] | undefined): number | nu
   return Number.isInteger(n) && n > 0 ? n : null
 }
 
-// isSignedIn — запрос с токеном, который выдаёт мок входа.
-export const isSignedIn = (request: Request) => request.headers.get('Authorization') === `Bearer ${MOCK_TOKEN}`
+// isSignedIn — вошёл ли автор запроса: Bearer-токен мини-аппа или кука сессии сайта (cookies — из резолвера MSW).
+export const isSignedIn = (request: Request, cookies: Record<string, string>) =>
+  request.headers.get('Authorization') === `Bearer ${MOCK_TOKEN}` || hasMockSessionCookie(cookies)

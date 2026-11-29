@@ -28,6 +28,7 @@ export const mockConfig = (): SiteConfig => ({
   colors: COLORS,
   sizesAll: [...SIZES],
   priceMaxBound: 10_000,
+  priceStep: 500,
   today: localToday(),
   listing: LISTING_RULES,
 })

@@ -8,7 +8,7 @@
 ## Стек
 
 - **React 18 + TypeScript (strict) + Vite 5**, React Router 6, CSS Modules; алиас `@/` → `src/`.
-- **TanStack Query 5** — загрузка и кэш данных; свой http-клиент (`fetch`, cookie, Bearer, типизированные ошибки).
+- **TanStack Query 5** — загрузка и кэш данных; свой http-клиент (`fetch`, сессия в HttpOnly-куке, типизированные ошибки).
 - **Vitest 3 + jsdom + Testing Library + MSW 2** — тесты; те же моки MSW работают в браузере (`npm run dev:mock`).
 - **ESLint 9** (typescript-eslint с типами, react-hooks, правила слоёв FSD) и **Prettier** (без `;`, одинарные кавычки, 120 колонок).
 - Node 22 (как в CI), версии зависимостей закреплены точно.
@@ -20,7 +20,7 @@
 Этап 1 — фундамент: дизайн-система, оболочка с нижней навигацией, роутинг, вход, слой API и заглушки экранов
 (лента, фильтры, платье, календарь, запрос, чаты, сделка, размещение, запрос владелице, профиль, правила, избранное, вход).
 Этап 2 — каталог: лента с фильтрами, экран фильтров, карточка платья, календарь свободных дат. Фильтры и выбранная дата
-живут в адресе (`?date=&size=&priceMax=&color=`), избранное — в localStorage.
+живут в адресе (`?date=&size=&priceMax=&color=`), избранное — на устройстве, у каждого аккаунта своё.
 Яндекс Метрика (`METRIKA_ID` приходит из `/api/config`) считает и переходы внутри SPA.
 
 ## Структура
@@ -32,7 +32,7 @@ src/app/                        вход (main.tsx), провайдеры (React
 src/pages/<экран>/              экраны: feed, filters, item, login, profile, place, chats, deal, request, rules…
 src/features/auth/              вход и выход: AuthProvider, useAuth, RequireAuth, виджет Telegram, вход для разработки
 src/features/catalog-filters/   фильтры ленты в адресе: useCatalogFilters, черновик, варианты из /api/config
-src/features/favorites/         избранное в localStorage: useFavorite, FavoriteButton
+src/features/favorites/         избранное на устройстве (своё у каждого аккаунта): useFavorite, FavoriteButton
 src/entities/item/              платье: api.ts, itemKeys, хуки (лента, карточка, занятость, счётчик), подписи, карточки
 src/entities/session/           текущий пользователь: api.ts, sessionKeys (['me']), useMe
 src/shared/api/                 http-клиент, ApiError, createQueryClient, типы API; mocks/ — моки MSW и фикстуры

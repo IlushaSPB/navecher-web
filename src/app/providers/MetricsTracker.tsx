@@ -1,9 +1,10 @@
 import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useConfig } from '@/shared/config'
-import { hit, initMetrics } from '@/shared/lib/metrics'
+import { hit, initMetrics, pageUrl } from '@/shared/lib/metrics'
 
 // MetricsTracker — Яндекс Метрика: подключается по номеру из /api/config и считает переходы внутри SPA.
+// Адрес — без фрагмента (#…): в мини-аппе там приходит initData.
 export function MetricsTracker() {
   const id = useConfig().config?.metrikaId ?? ''
   const { pathname, search } = useLocation()
@@ -13,7 +14,7 @@ export function MetricsTracker() {
   }, [id])
 
   useEffect(() => {
-    if (id) hit(window.location.href)
+    if (id) hit(pageUrl({ origin: window.location.origin, pathname, search }))
   }, [id, pathname, search])
 
   return null

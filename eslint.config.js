@@ -38,6 +38,21 @@ export default defineConfig(
     },
   },
 
+  // Размеры из CLAUDE.md: файл ≤ 300 строк, функция/компонент ≤ 60 — и без вложенных тернарников.
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    rules: {
+      'max-lines': ['error', { max: 300, skipBlankLines: true, skipComments: true }],
+      'max-lines-per-function': ['error', { max: 60, skipBlankLines: true, skipComments: true, IIFEs: true }],
+      'no-nested-ternary': 'error',
+    },
+  },
+  // В тестах describe/it — одна большая функция по природе: лимит на функцию не считаем.
+  {
+    files: ['src/**/*.test.{ts,tsx}'],
+    rules: { 'max-lines-per-function': 'off' },
+  },
+
   // Слои Feature-Sliced Design — см. eslint/fsd.js.
   ...fsdLayers('src'),
 

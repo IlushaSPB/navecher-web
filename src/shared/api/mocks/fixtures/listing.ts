@@ -2,13 +2,24 @@ import type { Item, ListingRules, MyItem, NewItem } from '../../types'
 import { CATEGORIES, ITEMS } from './items'
 import { MOCK_USER } from './user'
 
-// LISTING_RULES — правила формы «Разместить», как в /api/config → listing.
+// LISTING_RULES — правила формы «Разместить», как в /api/config → listing (internal/listing/rules.go).
+// Моки — это поддельный сервер: правила проверки мок берёт отсюда же, а не пишет числа заново.
 export const LISTING_RULES: ListingRules = {
   photosMin: 3,
   photosMax: 6,
   uploadMaxMb: 10,
   rentPercents: [10, 15, 20],
   depositPercents: [30, 50, 70],
+  limits: {
+    title: { min: 2, max: 80 },
+    brand: { min: 0, max: 60 },
+    notes: { min: 0, max: 1000 },
+    metro: { min: 2, max: 60 },
+    measurement: { min: 30, max: 250 },
+    priceRetail: { min: 1000, max: 2_000_000 },
+    priceRent: { min: 500, max: 100_000 },
+    deposit: { min: 0, max: 2_000_000 },
+  },
 }
 
 // Состояние моков размещения — в памяти вкладки (или файла тестов): загрузки, «Мой гардероб», снятые id.

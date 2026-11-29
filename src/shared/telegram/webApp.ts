@@ -41,10 +41,21 @@ export const isMiniApp = () => getMiniApp() !== null
 // цвет из токенов дизайна — чтобы шапка Telegram совпадала с фоном приложения
 const cssColor = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim()
 
-// initMiniApp — сообщает Telegram, что приложение готово, разворачивает его и красит шапку под фон.
+// stripLaunchParams — Telegram открывает мини-апп с #tgWebAppData=… (initData — данные для входа на сутки)
+// в адресе. Скрипт telegram-web-app.js уже прочитал их и сохранил в sessionStorage — из адреса убираем сразу,
+// чтобы они не попали в Метрику, историю и скриншоты. history.state сохраняем: в нём ключи React Router.
+export function stripLaunchParams() {
+  if (!window.location.hash) return
+  const { pathname, search } = window.location
+  window.history.replaceState(window.history.state, '', pathname + search)
+}
+
+// initMiniApp — убирает initData из адреса, сообщает Telegram, что приложение готово, разворачивает его
+// и красит шапку под фон.
 export function initMiniApp() {
   const app = getMiniApp()
   if (!app) return
+  stripLaunchParams()
   app.ready()
   app.expand()
   const ground = cssColor('--c-ground')

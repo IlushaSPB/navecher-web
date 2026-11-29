@@ -9,6 +9,7 @@ const STATUS_CODES: Partial<Record<number, ApiErrorCode>> = {
   409: 'conflict',
   413: 'too_large',
   422: 'validation',
+  429: 'too_many_requests',
   502: 'unavailable',
   503: 'unavailable',
   504: 'unavailable',

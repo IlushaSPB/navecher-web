@@ -17,13 +17,19 @@ export function initMetrics(id: string) {
   s.async = true
   s.src = 'https://mc.yandex.ru/metrika/tag.js'
   document.head.appendChild(s)
-  w.ym(n, 'init', { clickmap: true, trackLinks: true, accurateTrackBounce: true, defer: true })
+  // trackHash: false — фрагмент адреса (#…) не отслеживаем: в мини-аппе там бывает initData.
+  // Вебвизор выключен; если включать — поля форм помечены ym-disable-keys.
+  w.ym(n, 'init', { clickmap: true, trackLinks: true, accurateTrackBounce: true, defer: true, trackHash: false })
 }
 
 function call(method: string, ...args: unknown[]) {
   const w = window as Window & { ym?: Ym }
   if (counter && w.ym) w.ym(counter, method, ...args)
 }
+
+// pageUrl — адрес для Метрики: без фрагмента (#…), только origin + путь + параметры.
+export const pageUrl = ({ origin, pathname, search }: Pick<Location, 'origin' | 'pathname' | 'search'>) =>
+  origin + pathname + search
 
 // hit — просмотр страницы в SPA: счётчик в режиме defer сам их не считает.
 export const hit = (url: string) => call('hit', url)

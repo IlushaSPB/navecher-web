@@ -7,6 +7,7 @@ export const API_ERROR_CODES = [
   'not_found',
   'conflict',
   'too_large',
+  'too_many_requests',
   'unavailable',
   'internal',
 ] as const

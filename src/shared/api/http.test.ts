@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, isApiError, NetworkError } from './errors'
 import { request } from './http'
 import { server } from './mocks/node'
@@ -80,5 +80,46 @@ describe('http-клиент: запрос', () => {
   it('204 — пустой ответ без ошибки', async () => {
     server.use(http.post('/api/probe', () => new HttpResponse(null, { status: 204 })))
     await expect(request('/api/probe', { method: 'POST' })).resolves.toBeUndefined()
+  })
+})
+
+describe('http-клиент: защита сессии', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('чужой адрес — ошибка до запроса: ни кука, ни Bearer не уходят на другой сайт', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    tokenStore.set('t-1')
+    for (const path of ['https://evil.example/api/me', '//evil.example/x', '/\\evil.example/x']) {
+      await expect(request(path)).rejects.toThrow(/cross-origin/)
+    }
+    expect(fetchSpy).not.toHaveBeenCalled()
+    tokenStore.clear()
+  })
+
+  it('меняющие запросы — с Content-Type: application/json, даже без тела; GET — без него', async () => {
+    const types: Record<string, string | null> = {}
+    const record = ({ request: req }: { request: Request }) => {
+      types[req.method] = req.headers.get('Content-Type')
+      return new HttpResponse(null, { status: 204 })
+    }
+    server.use(http.get('/api/probe', record), http.delete('/api/probe', record), http.post('/api/probe', record))
+    await request('/api/probe')
+    await request('/api/probe', { method: 'DELETE' })
+    await request('/api/probe', { method: 'POST', body: { a: 1 } })
+    expect(types).toEqual({ GET: null, DELETE: 'application/json', POST: 'application/json' })
+  })
+
+  it('FormData — multipart с границей от fetch, не JSON', async () => {
+    let type: string | null = null
+    server.use(
+      http.post('/api/uploads', ({ request: req }) => {
+        type = req.headers.get('Content-Type')
+        return HttpResponse.json({ id: 'u1', url: '/api/uploads/u1' })
+      }),
+    )
+    const body = new FormData()
+    body.append('file', new Blob(['x'], { type: 'image/jpeg' }), 'photo.jpg')
+    await request('/api/uploads', { method: 'POST', body })
+    expect(type).toMatch(/^multipart\/form-data; boundary=/)
   })
 })

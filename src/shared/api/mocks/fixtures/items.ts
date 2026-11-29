@@ -1,9 +1,9 @@
-import type { ColorOption, Item, ItemPreview, Measurements } from '../../types'
+import type { Color, Item, ItemPreview, Measurements } from '../../types'
 import { placeholderPhoto } from './photo'
 
 // Демо-каталог для моков: восемь платьев, как на витрине. Тексты — как их пишут владелицы.
 
-export const COLORS: ColorOption[] = [
+export const COLORS: Color[] = [
   { id: 'black', label: 'Чёрный', hex: '#141012' },
   { id: 'white', label: 'Белый', hex: '#FFFFFF' },
   { id: 'berry', label: 'Ягодный', hex: '#8C2E52' },

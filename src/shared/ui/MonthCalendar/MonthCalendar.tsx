@@ -17,7 +17,7 @@ type MonthCalendarProps = {
   minDate: IsoDate // дни раньше — бледные и недоступны; в прошлые месяцы не листаем
   selected: IsoDate | null
   onSelect(date: IsoDate): void
-  markDay?: (date: IsoDate) => DayMark // стратегия разметки дней: занятость платья
+  markDay?: (date: IsoDate) => DayMark // разметка дня сверх «прошло / выбрано»: например, занятость платья
   variant?: 'inline' | 'page' // inline — в секции фильтров, page — главный блок экрана
   title?: ReactNode // inline: надпись секции слева от листалки
 }
@@ -42,28 +42,7 @@ export function MonthCalendar({
             {title}
           </Eyebrow>
         )}
-        <div className={s.nav}>
-          <button
-            type="button"
-            className={s.arrow}
-            aria-label="Предыдущий месяц"
-            disabled={month <= monthOf(minDate)}
-            onClick={() => onMonthChange(addMonths(month, -1))}
-          >
-            <ChevronLeftIcon />
-          </button>
-          <div className={s.month} aria-live="polite">
-            {label}
-          </div>
-          <button
-            type="button"
-            className={s.arrow}
-            aria-label="Следующий месяц"
-            onClick={() => onMonthChange(addMonths(month, 1))}
-          >
-            <ChevronRightIcon />
-          </button>
-        </div>
+        <MonthNav month={month} label={label} minDate={minDate} onMonthChange={onMonthChange} />
       </div>
       <div className={s.weekdays} aria-hidden="true">
         {WEEKDAYS_SHORT.map((d) => (
@@ -82,6 +61,36 @@ export function MonthCalendar({
           />
         ))}
       </div>
+    </div>
+  )
+}
+
+type MonthNavProps = Pick<MonthCalendarProps, 'month' | 'minDate' | 'onMonthChange'> & { label: string }
+
+// MonthNav — листалка месяцев; в прошлые месяцы (раньше minDate) не листаем.
+function MonthNav({ month, label, minDate, onMonthChange }: MonthNavProps) {
+  return (
+    <div className={s.nav}>
+      <button
+        type="button"
+        className={s.arrow}
+        aria-label="Предыдущий месяц"
+        disabled={month <= monthOf(minDate)}
+        onClick={() => onMonthChange(addMonths(month, -1))}
+      >
+        <ChevronLeftIcon />
+      </button>
+      <div className={s.month} aria-live="polite">
+        {label}
+      </div>
+      <button
+        type="button"
+        className={s.arrow}
+        aria-label="Следующий месяц"
+        onClick={() => onMonthChange(addMonths(month, 1))}
+      >
+        <ChevronRightIcon />
+      </button>
     </div>
   )
 }
