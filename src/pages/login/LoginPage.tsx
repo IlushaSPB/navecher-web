@@ -1,13 +1,13 @@
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
-import { DevLoginButton, safeNext, TelegramLoginButton, useAuth } from '@/features/auth'
+import { DevLoginButton, redirectErrorText, safeNext, TelegramLoginButton, useAuth } from '@/features/auth'
 import { useConfig } from '@/shared/config'
 import { isMiniApp } from '@/shared/telegram'
 import { Button, HeaderClose, Note, Screen, TaskHeader, Wordmark } from '@/shared/ui'
 import s from './LoginPage.module.css'
 
 // Способ входа: на сайте — виджет Telegram, в мини-аппе — повтор входа по initData.
-function LoginOptions() {
-  const { status, loginWithWidget, loginWithMiniApp } = useAuth()
+function LoginOptions({ next }: { next: string }) {
+  const { status, loginWithMiniApp } = useAuth()
   const { config, failed } = useConfig()
 
   if (status === 'loading') return <Note center>Входим…</Note>
@@ -17,7 +17,7 @@ function LoginOptions() {
   return (
     <>
       {config.botUsername ? (
-        <TelegramLoginButton botUsername={config.botUsername} onAuth={(user) => void loginWithWidget(user)} />
+        <TelegramLoginButton botUsername={config.botUsername} next={next} />
       ) : (
         <Note center>Вход через Telegram пока не настроен.</Note>
       )}
@@ -30,6 +30,8 @@ export function LoginPage() {
   const { status, error } = useAuth()
   const [params] = useSearchParams()
   const next = safeNext(params.get('next'))
+  // ошибка входа: из мини-аппа/вход для разработки — из AuthProvider, через виджет — в адресе (?error=auth)
+  const shown = error ?? redirectErrorText(params.get('error'))
 
   if (status === 'authenticated') return <Navigate to={next} replace />
 
@@ -42,10 +44,10 @@ export function LoginPage() {
           <h1 className={s.lead}>Войдите через Telegram, чтобы бронировать и сдавать платья</h1>
         </div>
         <div className={s.options}>
-          <LoginOptions />
-          {error && (
+          <LoginOptions next={next} />
+          {shown && (
             <p className={s.error} role="alert">
-              {error}
+              {shown}
             </p>
           )}
         </div>

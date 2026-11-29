@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { recommendedIndex, RENT_MAX, RENT_MIN, suggestPrice, suggestRent } from './suggest'
+import { recommendedIndex, suggestPrice, suggestRent } from './suggest'
+
+const RENT = { min: 500, max: 100_000 }
 
 describe('suggestPrice — как на сервере', () => {
   it('округляет до 100 ₽ по правилу (x + 50) / 100 * 100 с целочисленным делением', () => {
@@ -17,10 +19,10 @@ describe('suggestPrice — как на сервере', () => {
     expect(suggestPrice(400, 10)).toBe(100)
   })
 
-  it('подсказка аренды — в пределах 500…100 000 ₽, как требует сервер', () => {
-    expect(suggestRent(3_000, 15)).toBe(RENT_MIN) // 450 → 500
-    expect(suggestRent(30_000, 15)).toBe(4500)
-    expect(suggestRent(2_000_000, 20)).toBe(RENT_MAX) // 400 000 → 100 000
+  it('подсказка аренды — в пределах limits.priceRent, как требует сервер', () => {
+    expect(suggestRent(3_000, 15, RENT)).toBe(RENT.min) // 450 → 500
+    expect(suggestRent(30_000, 15, RENT)).toBe(4500)
+    expect(suggestRent(2_000_000, 20, RENT)).toBe(RENT.max) // 400 000 → 100 000
   })
 
   it('советуем — среднюю подсказку', () => {

@@ -16,6 +16,7 @@ export { useMyItems } from './model/useMyItems'
 export {
   itemTitle,
   itemFacts,
+  dressCount,
   ownerFacts,
   firstName,
   hasMeasureNumbers,

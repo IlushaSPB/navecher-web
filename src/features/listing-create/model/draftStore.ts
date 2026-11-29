@@ -52,7 +52,8 @@ export function createDraftStore(key = DRAFT_KEY) {
     addPhoto: (photoKey: string) => setPhotos((ps) => [...ps, { key: photoKey, status: 'uploading' }]),
     startPhoto: (photoKey: string) => patchPhoto(photoKey, { status: 'uploading', error: undefined, fatal: undefined }),
     resolvePhoto: (photoKey: string, { id, url }: Upload) => patchPhoto(photoKey, { status: 'done', id, url }),
-    failPhoto: (photoKey: string, error: string, fatal = false) =>
+    // fatal — повтор не поможет (формат не подходит): у плитки будет только «Убрать»
+    failPhoto: (photoKey: string, { error, fatal }: { error: string; fatal: boolean }) =>
       patchPhoto(photoKey, { status: 'error', error, fatal: fatal || undefined }),
     removePhoto: (photoKey: string) => setPhotos((ps) => ps.filter((p) => p.key !== photoKey)),
     // makeCover — фото становится первым (обложкой), остальные сохраняют порядок

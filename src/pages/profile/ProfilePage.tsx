@@ -1,4 +1,5 @@
 import { useAuth } from '@/features/auth'
+import { clearFavorites } from '@/features/favorites'
 import { clearListingDraft } from '@/features/listing-create'
 import { Wardrobe } from '@/features/wardrobe'
 import { Eyebrow, Screen, TextButton, Title } from '@/shared/ui'
@@ -8,9 +9,12 @@ import s from './ProfilePage.module.css'
 export function ProfilePage() {
   const { user, logout } = useAuth()
   const name = [user?.firstName, user?.lastName].filter(Boolean).join(' ')
-  // выход стирает черновик «Разместить»: на этом устройстве может войти другой человек
+  // выход стирает черновик «Разместить» и избранное: на этом устройстве может войти другой человек
   const signOut = () => {
-    if (user) clearListingDraft(user.id)
+    if (user) {
+      clearListingDraft(user.id)
+      clearFavorites(user.id)
+    }
     void logout()
   }
   return (

@@ -6,6 +6,9 @@ type Titled = { title: string; brand: string; categoryLabel?: string }
 // itemTitle — название платья: своё, иначе бренд, иначе категория.
 export const itemTitle = ({ title, brand, categoryLabel }: Titled) => title || brand || categoryLabel || 'Платье'
 
+// dressCount — «1 платье», «3 платья», «12 платьев».
+export const dressCount = (n: number) => `${n} ${plural(n, 'платье', 'платья', 'платьев')}`
+
 const times = (n: number) => `${n} ${plural(n, 'раз', 'раза', 'раз')}`
 
 // itemFacts — строка над названием: «Rasario · размер S · надевали 1 раз · сдавали 2 раза».

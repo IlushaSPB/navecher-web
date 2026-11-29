@@ -1,4 +1,4 @@
-import type { ColorOption, ItemSize, NewItem } from '@/shared/api'
+import type { Color, ItemSize, NewItem } from '@/shared/api'
 
 export type PhotoStatus = 'uploading' | 'error' | 'done'
 
@@ -19,7 +19,7 @@ export type ListingFields = {
   title: string
   brand: string
   size: ItemSize | null
-  color: ColorOption['id'] | null
+  color: Color['id'] | null
   condition: NewItem['condition'] | null
   notes: string
   measurements: Record<MeasureKey, string>

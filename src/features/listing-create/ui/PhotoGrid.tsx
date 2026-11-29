@@ -2,9 +2,9 @@ import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { useDropSession } from '@/entities/session'
 import { cx } from '@/shared/lib/cx'
 import { PlusIcon } from '@/shared/ui'
-import { useListing } from '../model/listing'
-import { usePhotoStep } from '../model/useListingDraft'
-import { useDraftPhotoCheck } from '../model/usePhotoPreview'
+import { useDraftSession } from '../model/draftSession'
+import { useExpiredPhotoCheck } from '../model/useExpiredPhotoCheck'
+import { usePhotoStep } from '../model/usePhotoStep'
 import { PhotoTile } from './PhotoTile'
 import s from './PhotoGrid.module.css'
 
@@ -14,11 +14,11 @@ const ACCEPT = 'image/jpeg,image/png,image/webp'
 // PhotoGrid — шаг 1: обложка крупно, остальные плитками, «+ Фото», пока не набрали photosMax.
 export function PhotoGrid() {
   const { photos, rules, room } = usePhotoStep()
-  const { store, queue } = useListing()
+  const { store, queue } = useDraftSession()
   const [openKey, setOpenKey] = useState<string | null>(null)
   const input = useRef<HTMLInputElement>(null)
   const dropSession = useDropSession()
-  useDraftPhotoCheck()
+  useExpiredPhotoCheck()
 
   // загрузка получила 401 — сессия кончилась: на вход, фото и поля останутся в черновике
   useEffect(() => queue.onAuthLost(dropSession), [queue, dropSession])

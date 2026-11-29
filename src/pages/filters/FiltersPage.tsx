@@ -1,9 +1,8 @@
-import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useItemsTotal } from '@/entities/item'
+import { dressCount, useItemsTotal } from '@/entities/item'
 import { toItemsQuery, useCatalogFilters, useCatalogOptions, useFilterDraft } from '@/features/catalog-filters'
-import { monthOf, type IsoMonth } from '@/shared/lib/date'
-import { plural, rub } from '@/shared/lib/format'
+import { rub } from '@/shared/lib/format'
+import { useShownMonth } from '@/shared/lib/useShownMonth'
 import {
   ActionBar,
   Button,
@@ -21,7 +20,31 @@ import {
 const showLabel = (total: number | null) => {
   if (total === null) return 'Показать платья'
   if (total === 0) return 'Ничего не нашлось'
-  return `Показать ${total} ${plural(total, 'платье', 'платья', 'платьев')}`
+  return `Показать ${dressCount(total)}`
+}
+
+type PriceSectionProps = {
+  price: { min: number; max: number; step: number }
+  priceMax: number | null // null — без ограничения
+  onChange(priceMax: number | null): void
+}
+
+// PriceSection — ползунок «цена за вечер, до»; крайнее правое положение — без ограничения цены.
+function PriceSection({ price, priceMax, onChange }: PriceSectionProps) {
+  const value = Math.min(priceMax ?? price.max, price.max)
+  return (
+    <Section title="Цена за вечер" aside={`до ${rub(value)}`} loose>
+      <RangeSlider
+        label="Цена за вечер, до"
+        min={price.min}
+        max={price.max}
+        step={price.step}
+        value={value}
+        valueText={`до ${rub(value)}`}
+        onChange={(v) => onChange(v >= price.max ? null : v)}
+      />
+    </Section>
+  )
 }
 
 // FiltersPage — черновик фильтров ленты; в адрес ленты попадает по кнопке «Показать».
@@ -30,16 +53,13 @@ export function FiltersPage() {
   const { filters, hrefTo, today } = useCatalogFilters()
   const { draft, set, toggle, reset } = useFilterDraft(filters)
   const { sizes, colors, price } = useCatalogOptions()
-  // пока не листали — месяц выбранной даты или текущий (today уточняется, когда придут настройки)
-  const [pickedMonth, setMonth] = useState<IsoMonth | null>(null)
-  const month = pickedMonth ?? monthOf(draft.date ?? today)
+  // today уточняется, когда придут настройки
+  const calendar = useShownMonth(draft.date ?? today)
   const { total, pending } = useItemsTotal(toItemsQuery(draft))
-
-  const priceValue = Math.min(draft.priceMax ?? price.max, price.max)
 
   const onReset = () => {
     reset()
-    setMonth(null)
+    calendar.reset()
   }
 
   return (
@@ -52,8 +72,8 @@ export function FiltersPage() {
       <Section>
         <MonthCalendar
           title="Когда нужно платье"
-          month={month}
-          onMonthChange={setMonth}
+          month={calendar.month}
+          onMonthChange={calendar.setMonth}
           minDate={today}
           selected={draft.date}
           onSelect={(date) => toggle('date', date)}
@@ -67,18 +87,7 @@ export function FiltersPage() {
           onChange={(size) => toggle('size', size)}
         />
       </Section>
-      <Section title="Цена за вечер" aside={`до ${rub(priceValue)}`} loose>
-        <RangeSlider
-          label="Цена за вечер, до"
-          min={price.min}
-          max={price.max}
-          step={price.step}
-          value={priceValue}
-          valueText={`до ${rub(priceValue)}`}
-          // крайнее правое положение — без ограничения цены
-          onChange={(v) => set('priceMax', v >= price.max ? null : v)}
-        />
-      </Section>
+      <PriceSection price={price} priceMax={draft.priceMax} onChange={(v) => set('priceMax', v)} />
       {colors.length > 0 && (
         <Section title="Цвет" loose>
           <SwatchChoice

@@ -3,7 +3,7 @@ import { isApiError, tokenStore, type User } from '@/shared/api'
 import { fetchMe } from '../api/api'
 import { sessionKeys } from '../api/keys'
 
-// restoreSession — кто вошёл: по сохранённому токену или cookie; null — никто. 401 — токен протух, забываем его.
+// restoreSession — кто вошёл: по HttpOnly-куке (сайт) или токену в памяти; null — никто. 401 — сессия протухла.
 export async function restoreSession(signal?: AbortSignal): Promise<User | null> {
   try {
     return await fetchMe(signal)

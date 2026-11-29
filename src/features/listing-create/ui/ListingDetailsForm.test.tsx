@@ -9,11 +9,11 @@ import { addMockUpload, myItems, resetListingMocks } from '@/shared/api/mocks/li
 import { server } from '@/shared/api/mocks/node'
 import { apiError } from '@/shared/api/mocks/respond'
 import { createTestQueryClient, renderRoute } from '@/shared/test'
-import { listingFor } from '../model/listing'
+import { draftSessionFor } from '../model/draftSession'
 import { ListingDetailsForm } from './ListingDetailsForm'
 
 // без AuthProvider пользователя в кэше нет — форма работает с черновиком «без входа»
-const { store: listingDraft } = listingFor(null)
+const { store: listingDraft } = draftSessionFor(null)
 
 // черновик после шага 1: три загруженных фото
 function seedPhotos(store: DraftStore = listingDraft) {
@@ -105,7 +105,7 @@ describe('ListingDetailsForm — шаг 2 «Детали и цена»', () => {
   it('сессия кончилась (401) — вход заново, черновик на месте', async () => {
     server.use(http.post('/api/me/items', () => apiError(401, 'unauthorized', 'not signed in')))
     // вошедший пользователь: у него свой черновик
-    const mine = listingFor(MOCK_USER.id).store
+    const mine = draftSessionFor(MOCK_USER.id).store
     mine.clear()
     seedPhotos(mine)
     const client = createTestQueryClient()

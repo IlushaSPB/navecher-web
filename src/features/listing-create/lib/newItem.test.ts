@@ -1,16 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { ListingRules } from '@/shared/api'
 import type { DraftPhoto, ListingDraft } from '../model/types'
 import { EMPTY_FIELDS } from '../model/types'
+import { DEFAULT_RULES as RULES } from '../model/useListingRules'
 import { buildNewItem, errorsFromApi, parseAmount } from './newItem'
-
-const RULES: ListingRules = {
-  photosMin: 3,
-  photosMax: 6,
-  uploadMaxMb: 10,
-  rentPercents: [10, 15, 20],
-  depositPercents: [30, 50, 70],
-}
 
 const photo = (n: number): DraftPhoto => ({ key: `k${n}`, id: `up${n}`, url: `/api/uploads/up${n}`, status: 'done' })
 
@@ -76,12 +68,15 @@ describe('buildNewItem', () => {
 
 describe('errorsFromApi', () => {
   it('ключи сервера → поля формы с русскими текстами; незнакомые — общей ошибкой', () => {
-    const errors = errorsFromApi({
-      title: 'must be 2-80 characters',
-      'measurements.bust': 'must be 30-250 or null',
-      photos: 'unknown or used upload',
-      category: 'unknown',
-    })
+    const errors = errorsFromApi(
+      {
+        title: 'must be 2-80 characters',
+        'measurements.bust': 'must be 30-250 or null',
+        photos: 'unknown or used upload',
+        category: 'unknown',
+      },
+      RULES.limits,
+    )
     expect(errors).toEqual({
       title: 'Название — от 2 до 80 символов',
       'measurements.bust': 'От 30 до 250 см',

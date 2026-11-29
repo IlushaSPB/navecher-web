@@ -1,5 +1,6 @@
 import { rub } from '@/shared/lib/format'
 import { Field, SegmentedChoice, TextInput, type ChoiceOption } from '@/shared/ui'
+import { NO_KEYS } from '../lib/metrika'
 import { depositPercentOf, parseAmount, rentPercentOf } from '../lib/newItem'
 import { recommendedIndex, suggestPrice, suggestRent } from '../lib/suggest'
 import type { ListingForm } from '../model/useListingForm'
@@ -12,28 +13,29 @@ const grouped = (text: string) => (text ? new Intl.NumberFormat('ru-RU').format(
 
 type Suggest = (retail: number, percent: number) => number
 
-// suggestionOptions — ячейки подсказок: сумма от цены в магазине и процент; у советуемой — «· советуем».
+// suggestionOptions — ячейки подсказок: сумма от цены в магазине и процент;
+// у ячейки recommended (индекс; null — без совета) — «· советуем».
 function suggestionOptions(
   retail: number | null,
   percents: number[],
   suggest: Suggest,
-  recommend: boolean,
+  recommended: number | null,
 ): ChoiceOption<number>[] {
-  const best = recommendedIndex(percents)
   return percents.map((p, i) => ({
     value: p,
     label: retail === null ? '—' : rub(suggest(retail, p)),
-    hint: recommend && i === best ? `${p}% · советуем` : `${p}%`,
+    hint: i === recommended ? `${p}% · советуем` : `${p}%`,
   }))
 }
 
 // RetailMetroFields — цена в магазине (от неё подсказки) и метро для встречи.
 export function RetailMetroFields({ form }: { form: ListingForm }) {
-  const { fields, set, errors } = form
+  const { fields, set, errors, rules } = form
   return (
     <div className={s.pair}>
       <Field label="Цена в магазине, ₽" hint={<FieldError text={errors.priceRetail} />}>
         <TextInput
+          className={NO_KEYS}
           inputMode="numeric"
           placeholder="30 000"
           value={grouped(fields.priceRetail)}
@@ -43,8 +45,9 @@ export function RetailMetroFields({ form }: { form: ListingForm }) {
       </Field>
       <Field label="Метро для встречи" hint={<FieldError text={errors.metro} />}>
         <TextInput
+          className={NO_KEYS}
           value={fields.metro}
-          maxLength={60}
+          maxLength={rules.limits.metro.max}
           placeholder="Кропоткинская"
           aria-invalid={!!errors.metro}
           onChange={(e) => set('metro', e.target.value)}
@@ -66,13 +69,19 @@ export function RentFields({ form }: { form: ListingForm }) {
     <FormGroup label="Аренда за вечер" error={errors.priceRent}>
       <SegmentedChoice
         label="Аренда за вечер"
-        options={suggestionOptions(retail, rules.rentPercents, suggestRent, true)}
+        options={suggestionOptions(
+          retail,
+          rules.rentPercents,
+          (r, p) => suggestRent(r, p, rules.limits.priceRent),
+          recommendedIndex(rules.rentPercents),
+        )}
         value={rentPercentOf(fields, rules)}
         onChange={pick}
       />
       <label className={s.own}>
         <span className={s.ownLabel}>Или своя цена</span>
         <TextInput
+          className={NO_KEYS}
           inputMode="numeric"
           placeholder="Например, 5 000 ₽"
           value={grouped(fields.rentOwn)}
@@ -95,7 +104,7 @@ export function DepositFields({ form }: { form: ListingForm }) {
     >
       <SegmentedChoice
         label="Залог"
-        options={suggestionOptions(parseAmount(fields.priceRetail), rules.depositPercents, suggestPrice, false)}
+        options={suggestionOptions(parseAmount(fields.priceRetail), rules.depositPercents, suggestPrice, null)}
         value={depositPercentOf(fields, rules)}
         onChange={(p) => set('depositPercent', p)}
       />

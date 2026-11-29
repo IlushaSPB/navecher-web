@@ -1,5 +1,6 @@
 import { useConfig } from '@/shared/config'
-import { Eyebrow, HeaderBack, Note, Panel, Screen, TaskHeader, TextLink } from '@/shared/ui'
+import { getMiniApp } from '@/shared/telegram'
+import { Eyebrow, HeaderBack, Note, Panel, Screen, TaskHeader, TextAnchor, TextButton } from '@/shared/ui'
 import { RULES, RULES_INTRO, type RuleSection } from './rules'
 import s from './RulesPage.module.css'
 
@@ -19,6 +20,24 @@ function Rule({ num, rule }: { num: number; rule: RuleSection }) {
   )
 }
 
+// SupportLink — чат с ботом. В мини-аппе — через Telegram (openTelegramLink), иначе t.me откроется
+// прямо в окне мини-аппа и уведёт из приложения; на сайте — обычная внешняя ссылка.
+function SupportLink({ bot }: { bot: string }) {
+  const url = `https://t.me/${encodeURIComponent(bot)}`
+  const app = getMiniApp()
+  if (app)
+    return (
+      <TextButton className={s.support} onClick={() => app.openTelegramLink(url)}>
+        Написать в поддержку
+      </TextButton>
+    )
+  return (
+    <TextAnchor href={url} rel="noopener noreferrer" className={s.support}>
+      Написать в поддержку
+    </TextAnchor>
+  )
+}
+
 export function RulesPage() {
   const bot = useConfig().config?.botUsername
   return (
@@ -32,11 +51,7 @@ export function RulesPage() {
         <Note>
           На время теста сервис не берёт комиссию. Что-то пошло не так — напишите нам, ответим в течение 24 часов.
         </Note>
-        {bot && (
-          <TextLink to={`https://t.me/${bot}`} className={s.support}>
-            Написать в поддержку
-          </TextLink>
-        )}
+        {bot && <SupportLink bot={bot} />}
       </div>
     </Screen>
   )

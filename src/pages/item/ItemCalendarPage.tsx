@@ -3,8 +3,9 @@ import { useNavigate } from 'react-router-dom'
 import { ItemSummary, useAvailability } from '@/entities/item'
 import { useCatalogFilters } from '@/features/catalog-filters'
 import type { Item } from '@/shared/api'
-import { monthOf, type IsoDate, type IsoMonth } from '@/shared/lib/date'
+import { monthOf, type IsoDate } from '@/shared/lib/date'
 import { dateShort } from '@/shared/lib/format'
+import { useShownMonth } from '@/shared/lib/useShownMonth'
 import {
   ActionBar,
   Button,
@@ -39,11 +40,11 @@ function ItemCalendar({ item }: { item: Item }) {
   const navigate = useNavigate()
   const { filters, hrefTo, today: localToday } = useCatalogFilters()
   const [selected, setSelected] = useState<IsoDate | null>(filters.date)
-  const [pickedMonth, setMonth] = useState<IsoMonth | null>(null)
-  const month = pickedMonth ?? monthOf(filters.date ?? localToday)
+  const { month, setMonth } = useShownMonth(filters.date ?? localToday)
   const availability = useAvailability(item.id, month)
   const today = availability.today ?? localToday
-  const itemHref = hrefTo(`/items/${item.id}`)
+  const itemPath = `/items/${item.id}`
+  const itemHref = hrefTo(itemPath)
 
   // дата из адреса оказалась занята — снимаем выбор, как только узнали
   const selectedBusy = selected !== null && monthOf(selected) === month && availability.busy.has(selected)
@@ -51,9 +52,12 @@ function ItemCalendar({ item }: { item: Item }) {
     if (selectedBusy) setSelected(null)
   }, [selectedBusy])
 
-  // стратегия разметки: пока занятость месяца не пришла, дни не выбрать
+  // пока занятость месяца не пришла, дни не выбрать
   const markDay = useCallback(
-    (date: IsoDate) => (!availability.loaded ? PENDING : availability.busy.has(date) ? BUSY : FREE),
+    (date: IsoDate) => {
+      if (!availability.loaded) return PENDING
+      return availability.busy.has(date) ? BUSY : FREE
+    },
     [availability.loaded, availability.busy],
   )
 
@@ -87,7 +91,7 @@ function ItemCalendar({ item }: { item: Item }) {
       <ActionBar divider>
         <Button
           disabled={!pickable}
-          onClick={() => selected && navigate(hrefTo(`/items/${item.id}`, { date: selected }), { replace: true })}
+          onClick={() => selected && navigate(hrefTo(itemPath, { date: selected }), { replace: true })}
         >
           {selected ? `Выбрать ${dateShort(selected)}` : 'Выберите дату'}
         </Button>

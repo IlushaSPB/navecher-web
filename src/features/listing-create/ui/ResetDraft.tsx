@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { TextButton } from '@/shared/ui'
-import { usePhotoStep, useResetListing } from '../model/useListingDraft'
+import { usePhotoStep } from '../model/usePhotoStep'
+import { useResetDraft } from '../model/useResetDraft'
 import s from './ResetDraft.module.css'
 
 // ResetDraft — «Начать заново» на шаге 1: стирает фото и поля черновика после подтверждения.
 export function ResetDraft() {
   const { touched } = usePhotoStep()
-  const reset = useResetListing()
+  const reset = useResetDraft()
   const [confirming, setConfirming] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const wasConfirming = useRef(false)

@@ -1,7 +1,7 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react'
 import { cx } from '@/shared/lib/cx'
 import { StatusTag } from '@/shared/ui'
-import { usePhotoSrc } from '../model/usePhotoPreview'
+import { usePhotoSrc } from '../model/usePhotoSrc'
 import type { DraftPhoto } from '../model/types'
 import s from './PhotoGrid.module.css'
 

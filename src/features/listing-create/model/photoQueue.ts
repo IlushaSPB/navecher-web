@@ -44,7 +44,8 @@ export function createPhotoQueue({ store, compress, upload }: QueueDeps) {
       const result = await upload(blob)
       if (store.has(key)) store.resolvePhoto(key, result)
     } catch (e) {
-      if (store.has(key)) store.failPhoto(key, uploadErrorText(e), e instanceof UnsupportedImageError)
+      const failure = { error: uploadErrorText(e), fatal: e instanceof UnsupportedImageError }
+      if (store.has(key)) store.failPhoto(key, failure)
       if (isApiError(e, 'unauthorized')) authLost.forEach((l) => l())
     }
   }

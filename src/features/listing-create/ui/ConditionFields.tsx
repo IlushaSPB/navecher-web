@@ -1,5 +1,6 @@
 import { MEASUREMENT_LABELS, type MeasurementKey } from '@/entities/item'
 import { Field, SegmentedChoice, TextArea, TextInput } from '@/shared/ui'
+import { NO_KEYS } from '../lib/metrika'
 import type { ListingFields } from '../model/types'
 import type { ListingForm } from '../model/useListingForm'
 import { FieldError, FormGroup } from './FormGroup'
@@ -24,6 +25,7 @@ export function MeasureFields({ form }: { form: ListingForm }) {
           <label key={k} className={s.measure}>
             {MEASUREMENT_LABELS[k]}
             <TextInput
+              className={NO_KEYS}
               inputMode="numeric"
               maxLength={3}
               value={fields.measurements[k]}
@@ -39,7 +41,7 @@ export function MeasureFields({ form }: { form: ListingForm }) {
 
 // ConditionFields — состояние и текст под ним: при «Есть нюансы» описание обязательно.
 export function ConditionFields({ form }: { form: ListingForm }) {
-  const { fields, set, errors } = form
+  const { fields, set, errors, rules } = form
   const flaws = fields.condition === 'has_flaws'
   return (
     <>
@@ -54,8 +56,9 @@ export function ConditionFields({ form }: { form: ListingForm }) {
       <div className={s.group}>
         <Field label={flaws ? 'Какие нюансы' : 'Комментарий'} hint={<FieldError text={errors.notes} />}>
           <TextArea
+            className={NO_KEYS}
             value={fields.notes}
-            maxLength={1000}
+            maxLength={rules.limits.notes.max}
             rows={2}
             placeholder={flaws ? 'Затяжка у шва, пятнышко на подоле — всё видно на фото' : 'Необязательно'}
             aria-invalid={!!errors.notes}

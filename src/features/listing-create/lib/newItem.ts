@@ -1,57 +1,66 @@
-import type { ListingRules, NewItem } from '@/shared/api'
+import type { ListingLimits, ListingRules, NewItem, Range } from '@/shared/api'
+import { rub } from '@/shared/lib/format'
 import type { ListingDraft, ListingFields, MeasureKey } from '../model/types'
-import { recommendedIndex, RENT_MAX, RENT_MIN, suggestPrice, suggestRent } from './suggest'
+import { recommendedIndex, suggestPrice, suggestRent } from './suggest'
 
-const MEASURE_KEYS: MeasureKey[] = ['bust', 'waist', 'hips', 'length']
+const MEASURE_KEYS = ['bust', 'waist', 'hips', 'length'] as const satisfies readonly MeasureKey[]
 
-// FormField — поле формы; ключи — как в теле NewItem и в fields ошибки сервера («measurements.bust»).
-export type FormField =
-  | 'photos'
-  | 'title'
-  | 'brand'
-  | 'size'
-  | 'color'
-  | 'condition'
-  | 'notes'
-  | `measurements.${MeasureKey}`
-  | 'priceRetail'
-  | 'priceRent'
-  | 'deposit'
-  | 'metro'
+// FORM_FIELDS — поля формы; ключи — как в теле NewItem и в fields ошибки сервера («measurements.bust»).
+const FORM_FIELDS = [
+  'photos',
+  'title',
+  'brand',
+  'size',
+  'color',
+  'condition',
+  'notes',
+  ...MEASURE_KEYS.map((k) => `measurements.${k}` as const),
+  'priceRetail',
+  'priceRent',
+  'deposit',
+  'metro',
+] as const
+
+export type FormField = (typeof FORM_FIELDS)[number]
 
 // FormErrors — тексты у полей; form — ошибка без поля (показываем над кнопкой).
 export type FormErrors = Partial<Record<FormField | 'form', string>>
 
-// Тексты у полей. Сервер пишет причины по-английски для разработчика — пользователю показываем свои.
-const FIELD_TEXT: Record<FormField, string> = {
-  photos: 'Фото устарели или их мало — вернитесь к первому шагу и добавьте снова',
-  title: 'Название — от 2 до 80 символов',
-  brand: 'Бренд — до 60 символов',
-  size: 'Выберите размер',
-  color: 'Выберите цвет',
-  condition: 'Выберите состояние',
-  notes: 'Опишите нюансы — до 1000 символов',
-  'measurements.bust': 'От 30 до 250 см',
-  'measurements.waist': 'От 30 до 250 см',
-  'measurements.hips': 'От 30 до 250 см',
-  'measurements.length': 'От 30 до 250 см',
-  priceRetail: 'От 1 000 до 2 000 000 ₽',
-  priceRent: 'Аренда — от 500 до 100 000 ₽',
-  deposit: 'Залог — до 2 000 000 ₽',
-  metro: 'Укажите метро — от 2 до 60 символов',
+// fieldTexts — тексты у полей по пределам из /api/config. Сервер пишет причины по-английски для разработчика —
+// пользователю показываем свои.
+const fieldTexts = ({ title, brand, notes, metro, measurement: m, priceRetail, priceRent, deposit }: ListingLimits) => {
+  const cm = `От ${m.min} до ${m.max} см`
+  return {
+    photos: 'Фото устарели или их мало — вернитесь к первому шагу и добавьте снова',
+    title: `Название — от ${title.min} до ${title.max} символов`,
+    brand: `Бренд — до ${brand.max} символов`,
+    size: 'Выберите размер',
+    color: 'Выберите цвет',
+    condition: 'Выберите состояние',
+    notes: `Опишите нюансы — до ${notes.max} символов`,
+    'measurements.bust': cm,
+    'measurements.waist': cm,
+    'measurements.hips': cm,
+    'measurements.length': cm,
+    priceRetail: `От ${rub(priceRetail.min)} до ${rub(priceRetail.max)}`,
+    priceRent: `Аренда — от ${rub(priceRent.min)} до ${rub(priceRent.max)}`,
+    deposit: `Залог — до ${rub(deposit.max)}`,
+    metro: `Укажите метро — от ${metro.min} до ${metro.max} символов`,
+  } satisfies Record<FormField, string>
 }
 
-const isFormField = (key: string): key is FormField => key in FIELD_TEXT
+const isFormField = (key: string): key is FormField => (FORM_FIELDS as readonly string[]).includes(key)
 
 // fieldErrorCount — сколько полей с ошибкой (без общей ошибки формы и фото): для «Проверьте поля: N».
 export const fieldErrorCount = (errors: FormErrors) =>
   Object.entries(errors).filter(([k, v]) => v && k !== 'form' && k !== 'photos').length
 
 // errorsFromApi — fields ответа 400 validation → тексты у полей формы; неизвестные ключи — общей ошибкой.
-export function errorsFromApi(fields: Readonly<Record<string, string>>): FormErrors {
+export function errorsFromApi(fields: Readonly<Record<string, string>>, limits: ListingLimits): FormErrors {
+  const texts = fieldTexts(limits)
   const errors: FormErrors = {}
   for (const key of Object.keys(fields)) {
-    if (isFormField(key)) errors[key] = FIELD_TEXT[key]
+    if (isFormField(key)) errors[key] = texts[key]
     else errors.form = 'Проверьте поля формы'
   }
   return errors
@@ -82,41 +91,47 @@ const fromRetail = (f: ListingFields, percent: number | null, suggest: Suggest) 
 }
 
 export const rentOf = (f: ListingFields, rules: ListingRules) =>
-  f.rentOwn.trim() ? parseAmount(f.rentOwn) : fromRetail(f, rentPercentOf(f, rules), suggestRent)
+  f.rentOwn.trim()
+    ? parseAmount(f.rentOwn)
+    : fromRetail(f, rentPercentOf(f, rules), (retail, p) => suggestRent(retail, p, rules.limits.priceRent))
 
 export const depositOf = (f: ListingFields, rules: ListingRules) =>
   fromRetail(f, depositPercentOf(f, rules), suggestPrice)
 
-const inRange = (n: number | null, min: number, max: number) => n !== null && n >= min && n <= max
+const inRange = (n: number | null, { min, max }: Range) => n !== null && n >= min && n <= max
 // длина — в символах Unicode, как считает сервер (эмодзи — один символ)
 const chars = (s: string) => [...s.trim()].length
-const lengthIn = (s: string, min: number, max: number) => inRange(chars(s), min, max)
+const lengthIn = (s: string, range: Range) => inRange(chars(s), range)
 // сервер убирает «м.» перед названием станции — проверяем то, что останется
 const metroName = (s: string) => s.trim().replace(/^м\.\s*/i, '')
 const measure = (text: string) => (text.trim() ? parseAmount(text) : null)
 
-// validateDraft — те же правила, что у сервера: ошибки видны до отправки.
+// validateDraft — те же правила, что у сервера (пределы — из /api/config): ошибки видны до отправки.
 export function validateDraft({ photos, fields: f }: ListingDraft, rules: ListingRules): FormErrors {
+  const limits = rules.limits
   const done = photos.filter((p) => p.status === 'done').length
+  // при «Есть нюансы» описание обязательно
+  const notesRange = f.condition === 'has_flaws' ? { ...limits.notes, min: 1 } : limits.notes
   const checks: [FormField, boolean][] = [
-    ['photos', inRange(done, rules.photosMin, rules.photosMax)],
-    ['title', lengthIn(f.title, 2, 80)],
-    ['brand', chars(f.brand) <= 60],
+    ['photos', inRange(done, { min: rules.photosMin, max: rules.photosMax })],
+    ['title', lengthIn(f.title, limits.title)],
+    ['brand', lengthIn(f.brand, limits.brand)],
     ['size', f.size !== null],
     ['color', f.color !== null],
     ['condition', f.condition !== null],
-    ['notes', f.condition === 'has_flaws' ? lengthIn(f.notes, 1, 1000) : chars(f.notes) <= 1000],
+    ['notes', lengthIn(f.notes, notesRange)],
     ...MEASURE_KEYS.map((k): [FormField, boolean] => {
       const text = f.measurements[k]
-      return [`measurements.${k}`, !text.trim() || inRange(measure(text), 30, 250)]
+      return [`measurements.${k}`, !text.trim() || inRange(measure(text), limits.measurement)]
     }),
-    ['priceRetail', inRange(parseAmount(f.priceRetail), 1000, 2_000_000)],
-    ['priceRent', inRange(rentOf(f, rules), RENT_MIN, RENT_MAX)],
-    ['deposit', inRange(depositOf(f, rules), 0, 2_000_000)],
-    ['metro', lengthIn(metroName(f.metro), 2, 60)],
+    ['priceRetail', inRange(parseAmount(f.priceRetail), limits.priceRetail)],
+    ['priceRent', inRange(rentOf(f, rules), limits.priceRent)],
+    ['deposit', inRange(depositOf(f, rules), limits.deposit)],
+    ['metro', lengthIn(metroName(f.metro), limits.metro)],
   ]
+  const texts = fieldTexts(limits)
   const errors: FormErrors = {}
-  for (const [field, ok] of checks) if (!ok) errors[field] = FIELD_TEXT[field]
+  for (const [field, ok] of checks) if (!ok) errors[field] = texts[field]
   return errors
 }
 

@@ -1,17 +1,17 @@
-import { useIsMutating, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useMemo, useState } from 'react'
 import { createItem, itemKeys } from '@/entities/item'
 import { useDropSession } from '@/entities/session'
-import { isApiError, NetworkError, type NewItem } from '@/shared/api'
+import { isApiError, NetworkError, type ListingRules, type NewItem } from '@/shared/api'
 import { useConfig } from '@/shared/config'
 import { requestWriteAccess } from '@/shared/telegram'
 import { buildNewItem, errorsFromApi, type FormErrors, type FormField } from '../lib/newItem'
-import { useListing } from './listing'
+import { useDraftSession } from './draftSession'
 import type { ListingFields } from './types'
-import { useListingDraft, useSetDraftField } from './useListingDraft'
+import { useDraft } from './useDraft'
 import { useListingRules } from './useListingRules'
-
-const PUBLISH_KEY = ['listing', 'publish'] as const
+import { PUBLISH_KEY } from './usePublishing'
+import { useSetDraftField } from './useSetDraftField'
 
 // Поле формы → ключ ошибки: правка поля гасит его ошибку.
 const ERROR_OF: Partial<Record<keyof ListingFields, FormField[]>> = {
@@ -29,8 +29,8 @@ const ERROR_OF: Partial<Record<keyof ListingFields, FormField[]>> = {
   measurements: ['measurements.bust', 'measurements.waist', 'measurements.hips', 'measurements.length'],
 }
 
-function publishErrors(e: unknown): FormErrors {
-  if (isApiError(e, 'validation')) return errorsFromApi(e.fields)
+function publishErrors(e: unknown, rules: ListingRules): FormErrors {
+  if (isApiError(e, 'validation')) return errorsFromApi(e.fields, rules.limits)
   if (isApiError(e, 'unauthorized')) return { form: 'Сессия закончилась — войдите снова, черновик сохранён.' }
   if (e instanceof NetworkError) return { form: 'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.' }
   return { form: 'Не получилось опубликовать. Попробуйте ещё раз.' }
@@ -41,9 +41,6 @@ async function publish(item: NewItem) {
   await requestWriteAccess()
   return createItem(item)
 }
-
-// usePublishing — идёт публикация: на это время шаг 2 нельзя покинуть кнопкой «Назад».
-export const usePublishing = () => useIsMutating({ mutationKey: PUBLISH_KEY }) > 0
 
 // useFormFields — поля черновика; цвет — только если он есть в /api/config (список цветов мог смениться).
 function useFormFields(fields: ListingFields): ListingFields {
@@ -57,9 +54,9 @@ function useFormFields(fields: ListingFields): ListingFields {
 // useListingForm — шаг 2: поля черновика, ошибки у полей, отправка.
 // Итог публикации пишется в черновик (store.finish) — даже если экран успели закрыть.
 export function useListingForm() {
-  const draft = useListingDraft()
+  const draft = useDraft()
   const fields = useFormFields(draft.fields)
-  const { store, queue } = useListing()
+  const { store, queue } = useDraftSession()
   const rules = useListingRules()
   const setDraftField = useSetDraftField()
   const queryClient = useQueryClient()
@@ -76,7 +73,7 @@ export function useListingForm() {
       void queryClient.invalidateQueries({ queryKey: itemKeys.all }) // лента и «Мой гардероб»
     },
     onError: (e) => {
-      const next = publishErrors(e)
+      const next = publishErrors(e, rules)
       setErrors(next)
       setAttempt((n) => n + 1)
       // фото устарели или уже приложены: все фото заново, шаг 2 сам уведёт на шаг 1

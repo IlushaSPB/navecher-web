@@ -2,7 +2,7 @@ import { Navigate } from 'react-router-dom'
 import { useAuth } from '@/features/auth'
 import {
   ListingDetailsForm,
-  useDraftPhotoCheck,
+  useExpiredPhotoCheck,
   usePhotoStep,
   usePublished,
   usePublishing,
@@ -19,7 +19,7 @@ export function PlaceDetailsPage() {
   const { done, rules } = usePhotoStep()
   const created = usePublished()
   const publishing = usePublishing()
-  useDraftPhotoCheck()
+  useExpiredPhotoCheck()
 
   if (created) return <PlaceResult created={created} />
   if (done < rules.photosMin) return <Navigate to="/place" replace />

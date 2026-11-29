@@ -1,6 +1,5 @@
-import { ItemCard, ItemCardSkeleton, type ItemsFeed } from '@/entities/item'
+import { dressCount, ItemCard, ItemCardSkeleton, type ItemsFeed } from '@/entities/item'
 import { FavoriteButton } from '@/features/favorites'
-import { plural } from '@/shared/lib/format'
 import { Button, Note, Section, TextButton, TextLink } from '@/shared/ui'
 import s from './FeedResults.module.css'
 
@@ -25,7 +24,7 @@ export function FeedResults({ feed, hasDate, hrefTo }: FeedResultsProps) {
   return (
     <>
       <p className="visually-hidden" aria-live="polite">
-        {total !== null && `Найдено ${total} ${plural(total, 'платье', 'платья', 'платьев')}`}
+        {total !== null && `Найдено ${dressCount(total)}`}
       </p>
       <ul className={s.grid}>
         {items.map((item) => (
