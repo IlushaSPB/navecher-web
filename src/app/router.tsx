@@ -41,12 +41,13 @@ export const router = createBrowserRouter(
         { path: 'filters', element: <FiltersPage /> },
         { path: 'items/:id', element: <ItemPage /> },
         { path: 'items/:id/calendar', element: <ItemCalendarPage /> },
-        { path: 'items/:id/request', element: <ItemRequestPage /> },
         { path: 'rules', element: <RulesPage /> },
         { path: 'login', element: <LoginPage /> },
         {
           element: <RequireAuth />,
           children: [
+            // запрос на вечер — только после входа: RequireAuth вернёт сюда же с датой из адреса
+            { path: 'items/:id/request', element: <ItemRequestPage /> },
             { path: 'chats/:dealId', element: <ChatPage /> },
             { path: 'deals/:dealId', element: <DealPage /> },
             { path: 'place', element: <PlacePhotosPage /> },

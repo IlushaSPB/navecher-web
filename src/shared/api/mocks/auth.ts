@@ -1,11 +1,14 @@
 import { http, HttpResponse } from 'msw'
-import type { Login } from '../types'
+import type { Login, LoginState } from '../types'
 import { MOCK_TOKEN, MOCK_USER } from './fixtures/user'
 import { apiError, isSignedIn } from './respond'
 import { clearedSessionCookie, sessionCookie } from './session'
 
 // Вход как у сервера: сессия — в HttpOnly-куке; мини-апп дополнительно получает токен для Bearer.
 const withCookie = () => ({ headers: { 'Set-Cookie': sessionCookie() } })
+
+// MOCK_LOGIN_STATE — метка входа через виджет; мок сверяет только её наличие в переходе.
+export const MOCK_LOGIN_STATE = 'MOCKSTATEMOCKSTATEMOCKSTAT'
 
 export const authHandlers = [
   http.get('/api/me', ({ request, cookies }) =>
@@ -18,10 +21,13 @@ export const authHandlers = [
       ? HttpResponse.json<Login>({ token: MOCK_TOKEN, user: MOCK_USER }, withCookie())
       : apiError(401, 'unauthorized', 'bad initData')
   }),
+  http.post('/api/auth/telegram/state', () => HttpResponse.json<LoginState>({ state: MOCK_LOGIN_STATE })),
   // вход через виджет — переход браузера: кука и редирект на next (подпись hash мок не проверяет)
   http.get('/api/auth/telegram', ({ request }) => {
     const url = new URL(request.url)
-    if (!url.searchParams.get('hash')) return redirect('/login?error=auth')
+    if (!url.searchParams.get('hash') || url.searchParams.get('state') !== MOCK_LOGIN_STATE) {
+      return redirect('/login?error=auth')
+    }
     const next = url.searchParams.get('next') ?? '/'
     return redirect(next.startsWith('/') && !next.startsWith('//') ? next : '/', sessionCookie())
   }),

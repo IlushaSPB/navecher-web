@@ -12,6 +12,8 @@ export type Color = S['Color']
 
 export type User = S['User']
 export type Login = S['Login']
+// Метка входа через виджет: уходит в data-auth-url (&state=), сервер сверяет её со своей HttpOnly-кукой.
+export type LoginState = S['LoginState']
 // Пользователь из Telegram Login Widget — отправляется на сервер как есть, сервер проверяет hash.
 export type WidgetUser = S['WidgetUser']
 
@@ -53,3 +55,13 @@ export type CreatedItem = S['CreatedItem']
 // MyItem — вещь в «Моём гардеробе» со статусом проверки.
 export type MyItem = S['MyItem']
 export type MyItemStatus = MyItem['status']
+
+// Сделка (deal): запрос на вечер → подтверждение → передача → возврат → завершение.
+// actions — что я могу сделать сейчас (их считает сервер: кнопки показываем только эти).
+export type Deal = S['Deal']
+export type DealStatus = S['DealStatus']
+export type DealAction = S['DealAction']
+export type DealRole = Deal['role']
+export type NewDeal = S['NewDeal']
+// DealRules — правила запроса на вечер из /api/config → deal.
+export type DealRules = S['DealRules']

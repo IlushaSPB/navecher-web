@@ -75,8 +75,8 @@ export interface paths {
         };
         /**
          * Занятые дни вещи в месяце
-         * @description Аренда на вечер D занимает D и D+1 (вещь возвращают на следующий день), поэтому занят может быть
-         *     и первый день месяца по аренде на последний вечер прошлого. Дни раньше `today` недоступны, даже если их нет в `busy`.
+         * @description Вечера, которые нельзя запросить: аренда на вечер D закрывает D−1, D и D+1 (вещь возвращают на следующий день,
+         *     соседние вечера пересекаются), поэтому заняты могут быть и края месяца по арендам соседних месяцев. Дни раньше `today` недоступны, даже если их нет в `busy`.
          *     Месяц проверяется раньше вещи: неверный `month` — `400`, даже если вещи нет.
          */
         get: operations["getItemAvailability"];
@@ -118,17 +118,41 @@ export interface paths {
         };
         /**
          * Вход на сайте через Telegram Login Widget (переход)
-         * @description Адрес для `data-auth-url` виджета: `https://<сайт>/api/auth/telegram?next=<путь>`. Telegram сам дописывает
-         *     к нему поля пользователя (`id`, `first_name`, `last_name`, `username`, `photo_url`, `auth_date`, `hash`)
-         *     и переводит туда браузер. Подпись проверяется по всем параметрам, кроме `next`; данные старше суток
-         *     не принимаются. Успех — кука `nv_session` и `302` на `next`, если это путь этого же сайта
+         * @description Адрес для `data-auth-url` виджета: `https://<сайт>/api/auth/telegram?next=<путь>&state=<метка>`. Telegram сам
+         *     дописывает к нему поля пользователя (`id`, `first_name`, `last_name`, `username`, `photo_url`, `auth_date`, `hash`)
+         *     и переводит туда браузер. `state` должен совпасть с кукой `nv_login_state` (см. `POST /api/auth/telegram/state`),
+         *     кука стирается при любом исходе — защита от входа под чужим аккаунтом по подсунутой ссылке.
+         *     Подпись проверяется по всем параметрам, кроме `next` и `state`; данные старше суток не принимаются. Успех — кука `nv_session` и `302` на `next`, если это путь этого же сайта
          *     (начинается с одного `/`, без `//`, `\` и управляющих символов), иначе на `/`.
-         *     Любая ошибка (подпись, срок, повтор параметра, нет BOT_TOKEN) — `302` на `/login?error=auth`.
-         *     Тела у ответа нет. Предел частоты — как у всех `/api/auth/…` (`429`).
+         *     Любая ошибка (метка, подпись, срок, повтор параметра, нет BOT_TOKEN) — `302` на `/login?error=auth`.
+         *     Тела у ответа нет. Предел частоты — как у всех `/api/auth/…`, но превышение — тоже переход:
+         *     `302` на `/login?error=too_many_requests` (JSON браузер показал бы как есть).
          */
         get: operations["loginWidgetRedirect"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/telegram/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Метка входа через виджет
+         * @description Страница входа берёт метку до показа виджета и кладёт её в `data-auth-url` (`&state=`). Ответ ставит
+         *     HttpOnly-куку `nv_login_state` (Path=/api/auth/telegram, 10 минут); годная кука уже есть — та же метка.
+         *     Тела у запроса нет.
+         */
+        post: operations["loginState"];
         delete?: never;
         options?: never;
         head?: never;
@@ -169,7 +193,7 @@ export interface paths {
         /**
          * Вход в Telegram Mini App
          * @description Тело — `{"initData": window.Telegram.WebApp.initData}` (строка запроса как есть). Подпись проверяется
-         *     токеном бота; данные старше часа не принимаются. В Mini App куки ненадёжны — дальше токен из ответа
+         *     токеном бота; данные старше суток не принимаются. В Mini App куки ненадёжны — дальше токен из ответа
          *     шлют в `Authorization: Bearer`.
          */
         post: operations["loginWebApp"];
@@ -353,7 +377,8 @@ export interface paths {
         post?: never;
         /**
          * Снять с публикации
-         * @description Снимает свою вещь — из каталога, с проверки или отклонённую. Уже снята — `409 conflict`;
+         * @description Снимает свою вещь — из каталога, с проверки или отклонённую. Уже снята — `409 conflict` «item is already removed»;
+         *     её ждёт подтверждённая аренда или она сейчас у арендатора — `409 conflict` «item has upcoming rentals»;
          *     не своя или нет такой — `404` (не `403`: чужие вещи не отличить от несуществующих).
          */
         delete: operations["removeMyItem"];
@@ -376,6 +401,109 @@ export interface paths {
          *     Не своя, снятая, нет такой или у вещи нет фото — 404.
          */
         get: operations["getMyItemPhoto"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/deals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Запросить платье на вечер
+         * @description Запрос владелице: вечер `day` (сегодня или позже, не дальше 90 дней) и пара слов (до 500 символов).
+         *     Владелица получает запрос в Telegram и на сайте; контакты сторон открываются после подтверждения.
+         *     Вечер занимает и следующий день (возврат), поэтому соседние с чужой арендой вечера тоже заняты — `409`.
+         *     Один открытый запрос на вещь и вечер — повтор `409`. Не больше 10 запросов за сутки — `429`.
+         */
+        post: operations["createDeal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/deals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Мои сделки
+         * @description Сделки, где я арендатор или владелица, — свежие сверху, до 100.
+         */
+        get: operations["getMyDeals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/deals/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Сделка */
+        get: operations["getDeal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/deals/{id}/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Шаг сделки
+         * @description Одно из `Deal.actions` — только их сервер и примет; другое сейчас — `409 conflict`.
+         *     Вторая сторона успела раньше (например, отменила, пока владелица подтверждала) — тоже `409`:
+         *     перезапросить сделку. Подтверждение закрывает остальные запросы на эти дни отказом.
+         *     Подтвердить запрос на платье, которое уже сняли с каталога, нельзя — `404` «item is not available».
+         */
+        post: operations["actDeal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/deals/{id}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Фото платья сделки
+         * @description Первое фото вещи — сторонам сделки, даже если вещь уже снята с каталога (`Cache-Control: private, no-store`).
+         */
+        get: operations["getDealPhoto"];
         put?: never;
         post?: never;
         delete?: never;
@@ -485,6 +613,19 @@ export interface components {
             depositPercents: number[];
             limits: components["schemas"]["ListingLimits"];
         };
+        /** @description Правила запроса на вечер (internal/deal). */
+        DealRules: {
+            /**
+             * @description Сколько символов можно написать владелице.
+             * @example 500
+             */
+            messageMax: number;
+            /**
+             * @description На сколько дней вперёд, начиная с сегодня, можно запросить вечер.
+             * @example 90
+             */
+            daysAhead: number;
+        };
         SiteConfig: {
             /** @example На вечер */
             brand: string;
@@ -533,6 +674,7 @@ export interface components {
             /** @description Доступен вход без Telegram (`POST /api/auth/dev`). */
             devAuth: boolean;
             listing: components["schemas"]["ListingRules"];
+            deal: components["schemas"]["DealRules"];
         };
         /**
          * @description Цвет из палитры фильтра или `other` (всё, что выставлено через бота).
@@ -628,6 +770,10 @@ export interface components {
             today: components["schemas"]["Date"];
             /** @description Занятые дни этого месяца по возрастанию; пусто — `[]`. */
             busy: components["schemas"]["Date"][];
+        };
+        LoginState: {
+            /** @example JBSWY3DPEHPK3PXPJBSWY3DPEH */
+            state: string;
         };
         /**
          * @description Поля, подписанные Telegram: `id`, `first_name`, `last_name`, `username`, `photo_url`, `auth_date`, `hash`.
@@ -765,6 +911,69 @@ export interface components {
              * @enum {string}
              */
             status: "pending" | "active";
+        };
+        NewDeal: {
+            /** Format: int64 */
+            itemId: number;
+            day: components["schemas"]["Date"];
+            /** @description Пара слов владелице — повод, рост, размер. Можно пусто. */
+            message?: string;
+        };
+        /**
+         * @description Шаг сделки: `requested` (ждём владелицу) → `confirmed` (вечер подтверждён, контакты открыты) →
+         *     `handed_over` (платье у арендатора) → `returned` (вернули, залог отдан) → `completed` (арендатор подтвердила
+         *     залог или прошло 48 часов). Тупики: `declined` (занято), `cancelled` (отменили), `expired` (владелица не ответила
+         *     до вечера), `disputed` (спор).
+         * @enum {string}
+         */
+        DealStatus: "requested" | "confirmed" | "handed_over" | "returned" | "completed" | "declined" | "cancelled" | "expired" | "disputed";
+        /**
+         * @description `confirm` / `decline` — владелица на запрос, не позже дня вечера; `cancel` — арендатор до ответа владелицы,
+         *     любая сторона после подтверждения и до передачи, не позже дня возврата (D+1); `hand_over` — владелица,
+         *     с вечера накануне до дня возврата; `return` — владелица; `complete` — арендатор: залог получила.
+         *     После дня возврата подтверждённую сделку закрывает ответ в боте («как прошла аренда?»).
+         * @enum {string}
+         */
+        DealAction: "confirm" | "decline" | "cancel" | "hand_over" | "return" | "complete";
+        Deal: {
+            /** Format: int64 */
+            id: number;
+            status: components["schemas"]["DealStatus"];
+            day: components["schemas"]["Date"];
+            /** @description Что арендатор написала в запросе. */
+            message: string;
+            /**
+             * @description Кто я в этой сделке.
+             * @enum {string}
+             */
+            role: "owner" | "renter";
+            item: {
+                /** Format: int64 */
+                id: number;
+                title: string;
+                /** @description `/api/deals/{id}/photo` (с токеном) или пусто, если фото нет. */
+                photo: string;
+                priceRent: number;
+                deposit: number;
+                metro: string;
+            };
+            /** @description Вторая сторона. */
+            counterpart: {
+                displayName: string;
+                /** @description `https://t.me/<username>` — после подтверждения и если у неё есть username; иначе null. */
+                telegramUrl: string | null;
+            };
+            /** @description Что я могу сделать сейчас. */
+            actions: components["schemas"]["DealAction"][];
+            /**
+             * @description Кто отменил (у `cancelled`).
+             * @enum {string|null}
+             */
+            cancelledBy: "me" | "counterpart" | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
         };
     };
     responses: {
@@ -920,7 +1129,7 @@ export interface components {
                 "application/json": components["schemas"]["WidgetLogin"];
             };
         };
-        /** @description Подпись Telegram не сошлась или данные устарели — виджет старше суток, initData старше часа (`unauthorized`). */
+        /** @description Подпись Telegram не сошлась или данные устарели — виджет или initData старше суток (`unauthorized`). */
         AuthRejected: {
             headers: {
                 [name: string]: unknown;
@@ -1021,6 +1230,78 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
+        /**
+         * @description Неверный запрос (`validation`): `fields.day` — `want YYYY-MM-DD`, `in the past` или `too far ahead`,
+         *     `fields.message` — `too long`. Битый JSON — `bad_request`.
+         */
+        DealValidation: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": "day is in the past",
+                 *       "code": "validation",
+                 *       "fields": {
+                 *         "day": "in the past"
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `forbidden`: своё платье или демо-платье запросить нельзя; или запрос с чужого сайта (CSRF, см. описание API). */
+        NotRequestable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": "cannot rent your own item",
+                 *       "code": "forbidden"
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /**
+         * @description `conflict`: вечер уже занят (`day is already booked`), запрос на этот вечер уже отправлен,
+         *     шаг сейчас недоступен (`action is not allowed now`) или сделка успела измениться (`deal has changed`).
+         */
+        DealConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": "day is already booked",
+                 *       "code": "conflict"
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /**
+         * @description Уже 10 запросов за последние сутки от этого арендатора (`too_many_requests`, «too many requests today»).
+         *     Это личный предел, а не частота с IP: `Retry-After` не ставится, повторить можно завтра.
+         */
+        TooManyDeals: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": "too many requests today",
+                 *       "code": "too_many_requests"
+                 *     }
+                 */
+                "application/json": components["schemas"]["Error"];
+            };
+        };
     };
     parameters: {
         /** @description id вещи. Не число, нет такой или не в каталоге (на проверке, снята) — 404. */
@@ -1032,6 +1313,8 @@ export interface components {
          *     Не число, нет такой или не своя — 404 (чужие вещи не отличить от несуществующих). Снятая: удаление — `409`, обложка — 404.
          */
         MyItemID: number;
+        /** @description id сделки. Не число, нет такой или я не её сторона — 404. */
+        DealID: number;
     };
     requestBodies: never;
     headers: {
@@ -1068,7 +1351,7 @@ export interface operations {
     listItems: {
         parameters: {
             query?: {
-                /** @description Вещь свободна в этот вечер (аренда на вечер D занимает D и D+1). День в прошлом по Москве — `400`. */
+                /** @description Вещь можно запросить на этот вечер (аренда на вечер D закрывает D−1, D и D+1 — вещь возвращают на следующий день). День в прошлом по Москве — `400`. */
                 date?: components["schemas"]["Date"];
                 /** @description Размер (точно, верхним регистром; размер вещи сравнивается без учёта регистра). */
                 size?: "XS" | "S" | "M" | "L" | "XL";
@@ -1205,6 +1488,8 @@ export interface operations {
             query: {
                 /** @description Куда вернуть после входа — путь этого сайта, например `/me/items`. */
                 next?: string;
+                /** @description Метка из `POST /api/auth/telegram/state`. */
+                state: string;
                 id: number;
                 first_name?: string;
                 last_name?: string;
@@ -1219,16 +1504,39 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Переход на `next` (вошли) или на `/login?error=auth` (не вошли). */
+            /** @description Переход на `next` (вошли), на `/login?error=auth` (не вошли) или `/login?error=too_many_requests`. */
             302: {
                 headers: {
-                    /** @description `next` при успехе (или `/`), `/login?error=auth` при ошибке. */
+                    /** @description `next` при успехе (или `/`), `/login?error=auth` при ошибке, `/login?error=too_many_requests` при пределе частоты. */
                     Location?: string;
                     "Set-Cookie": components["headers"]["SetSessionCookie"];
                     [name: string]: unknown;
                 };
                 content?: never;
             };
+        };
+    };
+    loginState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Метка. */
+            200: {
+                headers: {
+                    /** @description `nv_login_state=<метка>; Path=/api/auth/telegram; Max-Age=600; HttpOnly; SameSite=Lax` (+ `Secure`). */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginState"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
             429: components["responses"]["TooManyRequests"];
         };
     };
@@ -1438,6 +1746,7 @@ export interface operations {
             };
             400: components["responses"]["UploadBadRequest"];
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             409: components["responses"]["TooManyUploads"];
             413: components["responses"]["UploadTooLarge"];
             500: components["responses"]["Internal"];
@@ -1456,7 +1765,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Картинка (`Cache-Control: private, no-cache`). */
+            /** @description Картинка (`Cache-Control: private, no-store`). */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1560,6 +1869,7 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             500: components["responses"]["Internal"];
@@ -1580,7 +1890,144 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Картинка (`Cache-Control: private, no-cache`). */
+            /** @description Картинка (`Cache-Control: private, no-store`). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createDeal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewDeal"];
+            };
+        };
+        responses: {
+            /** @description Запрос отправлен. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Deal"];
+                };
+            };
+            400: components["responses"]["DealValidation"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["NotRequestable"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DealConflict"];
+            429: components["responses"]["TooManyDeals"];
+        };
+    };
+    getMyDeals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Сделки. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        deals: components["schemas"]["Deal"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getDeal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description id сделки. Не число, нет такой или я не её сторона — 404. */
+                id: components["parameters"]["DealID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Сделка. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Deal"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    actDeal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description id сделки. Не число, нет такой или я не её сторона — 404. */
+                id: components["parameters"]["DealID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    action: components["schemas"]["DealAction"];
+                };
+            };
+        };
+        responses: {
+            /** @description Сделка после шага. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Deal"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["DealConflict"];
+        };
+    };
+    getDealPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description id сделки. Не число, нет такой или я не её сторона — 404. */
+                id: components["parameters"]["DealID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Картинка. */
             200: {
                 headers: {
                     [name: string]: unknown;

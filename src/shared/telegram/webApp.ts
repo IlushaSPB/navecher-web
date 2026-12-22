@@ -38,6 +38,9 @@ export function getMiniApp(): TelegramWebApp | null {
 
 export const isMiniApp = () => getMiniApp() !== null
 
+// closeMiniApp — закрыть Mini App (вне Telegram ничего не делает).
+export const closeMiniApp = () => getMiniApp()?.close()
+
 // цвет из токенов дизайна — чтобы шапка Telegram совпадала с фоном приложения
 const cssColor = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim()
 

@@ -1,4 +1,5 @@
-export { getMiniApp, isMiniApp, initMiniApp } from './webApp'
+export { getMiniApp, isMiniApp, initMiniApp, closeMiniApp } from './webApp'
 export type { TelegramWebApp } from './webApp'
 export { useTelegramBackButton } from './useBackButton'
 export { requestWriteAccess } from './writeAccess'
+export { TelegramLink } from './TelegramLink'

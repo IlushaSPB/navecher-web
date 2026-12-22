@@ -7,7 +7,9 @@ import { createQueryClient } from '@/shared/api'
 import { PROVIDER_FUTURE, ROUTER_FUTURE } from '@/shared/lib/routerFuture'
 
 // В тестах без повторов: ошибка видна сразу, а не после паузы перед второй попыткой.
-export const createTestQueryClient = () => createQueryClient({ retry: false })
+// onUnauthorized — как в приложении (QueryProvider передаёт dropSession), если тест проверяет 401.
+export const createTestQueryClient = ({ onUnauthorized }: { onUnauthorized?: (c: QueryClient) => void } = {}) =>
+  createQueryClient({ queries: { retry: false }, onUnauthorized })
 
 // QueryWrapper — обёртка для renderHook: свой кэш на каждый тест.
 export function createQueryWrapper(client: QueryClient = createTestQueryClient()) {

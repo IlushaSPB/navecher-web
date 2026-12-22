@@ -1,6 +1,6 @@
 export { request, createHttpClient } from './http'
 export type { RequestOptions } from './http'
-export { ApiError, NetworkError, isApiError, API_ERROR_CODES, type ApiErrorCode } from './errors'
+export { ApiError, NetworkError, isApiError, isConflict, CONFLICT, API_ERROR_CODES, type ApiErrorCode } from './errors'
 export { toApiError } from './parseError'
 export { createQueryClient, shouldRetry } from './queryClient'
 export { tokenStore, dropLegacyToken } from './token'

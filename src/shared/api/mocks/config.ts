@@ -3,6 +3,7 @@ import { localToday } from '@/shared/lib/date'
 import { SIZES } from '@/shared/lib/sizes'
 import type { SiteConfig } from '../types'
 import { CATEGORIES, COLORS, ITEMS } from './fixtures/items'
+import { DEAL_RULES } from './fixtures/deal'
 import { LISTING_RULES } from './fixtures/listing'
 
 const count = (match: (item: (typeof ITEMS)[number]) => boolean) => ITEMS.filter(match).length
@@ -31,6 +32,7 @@ export const mockConfig = (): SiteConfig => ({
   priceStep: 500,
   today: localToday(),
   listing: LISTING_RULES,
+  deal: DEAL_RULES,
 })
 
 export const configHandlers = [http.get('/api/config', () => HttpResponse.json(mockConfig()))]

@@ -40,7 +40,7 @@ React 18 + TypeScript strict + Vite 5, React Router, TanStack Query v5, CSS Modu
 src/app/        вход, провайдеры (QueryClient, роутер, метрика), макеты с нижней навигацией
 src/pages/      экраны: по слайсу на раздел (feed, item, chats, deal, place, profile, login…)
 src/features/   действия пользователя: auth, catalog-filters, favorites…
-src/entities/   сущности и их данные: item, session (дальше deal, message)
+src/entities/   сущности и их данные: item, session, deal (дальше message)
 src/shared/     без бизнес-смысла: ui (кит), api (http, типы, моки), lib, config, styles, telegram, test
 ```
 

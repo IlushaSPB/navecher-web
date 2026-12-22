@@ -54,3 +54,6 @@ export const catalogHandlers = [
     return HttpResponse.json<Availability>({ month, today: localToday(), busy: busyDays(item.id, month) })
   }),
 ]
+
+// Для тестов: платья каталога моков.
+export { ITEMS as MOCK_ITEMS } from './fixtures/items'

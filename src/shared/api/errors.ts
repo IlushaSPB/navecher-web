@@ -50,6 +50,19 @@ export class NetworkError extends Error {
   }
 }
 
+// CONFLICT — причины 409, которые различает интерфейс: тексты ошибки сервера, закреплённые в контракте
+// (api/paths/deal.yaml — DealConflict, listing.yaml — removeMyItem). Меняются только вместе с контрактом.
+export const CONFLICT = {
+  dayBooked: 'day is already booked',
+  duplicateRequest: 'request for this day is already sent',
+  dealChanged: 'deal has changed',
+  hasBookings: 'item has upcoming rentals',
+} as const
+
+// isConflict — 409 с этой причиной.
+export const isConflict = (e: unknown, reason: keyof typeof CONFLICT): e is ApiError =>
+  isApiError(e, 'conflict') && e.message === CONFLICT[reason]
+
 // isApiError — ошибка API; второй аргумент сужает проверку по статусу (404) или коду ('not_found').
 export const isApiError = (e: unknown, match?: number | ApiErrorCode): e is ApiError =>
   e instanceof ApiError && (match === undefined || (typeof match === 'number' ? e.status : e.code) === match)

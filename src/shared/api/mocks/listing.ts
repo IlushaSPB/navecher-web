@@ -55,6 +55,8 @@ function validate(b: Partial<NewItem>): Record<string, string> {
     ['priceRetail', between(b.priceRetail, limits.priceRetail), `must be ${range(limits.priceRetail)}`],
     ['priceRent', between(b.priceRent, limits.priceRent), `must be ${range(limits.priceRent)}`],
     ['deposit', between(b.deposit, limits.deposit), `must be ${range(limits.deposit)}`],
+    ['priceRent', Number(b.priceRent) < Number(b.priceRetail), 'must be less than priceRetail'],
+    ['deposit', Number(b.deposit) <= Number(b.priceRetail), 'must not exceed priceRetail'],
     ['metro', textLen(b.metro, limits.metro), `must be ${range(limits.metro)} characters`],
     ...MEASURES.map((k): Check => {
       const v = b.measurements?.[k] ?? null
