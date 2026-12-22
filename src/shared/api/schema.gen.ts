@@ -279,7 +279,16 @@ export interface paths {
         get: operations["getMe"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Удалить аккаунт
+         * @description Удаляет аккаунт по просьбе человека (152-ФЗ): все его платья снимаются, открытые запросы на них и его
+         *     собственные закрываются (второй стороне — сообщение), фото и загрузки удаляются с диска, сообщения в
+         *     сделках, события аналитики и жалобы стираются, все сессии закрываются, профиль обезличивается.
+         *     История сделок второй стороны остаётся без его имени и контактов. Следующий вход через тот же Telegram
+         *     создаст новый аккаунт. Пока идёт аренда (вечер подтверждён, платье у арендатора или не подтверждён
+         *     возврат залога) — `409 conflict` «user has an active rental». Ответ стирает куку.
+         */
+        delete: operations["deleteMe"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1716,6 +1725,42 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            500: components["responses"]["Internal"];
+        };
+    };
+    deleteMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Аккаунт удалён. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Идёт аренда — удалить можно после возврата и подтверждения залога (`conflict`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": "user has an active rental",
+                     *       "code": "conflict"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             500: components["responses"]["Internal"];
         };
     };

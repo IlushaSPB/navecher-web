@@ -12,6 +12,7 @@ import { NotFoundPage } from '@/pages/not-found'
 import { PlaceDetailsPage, PlacePhotosPage } from '@/pages/place'
 import { ProfilePage } from '@/pages/profile'
 import { OwnerRequestPage } from '@/pages/request'
+import { PrivacyPage } from '@/pages/privacy'
 import { RulesPage } from '@/pages/rules'
 import { ROUTER_FUTURE } from '@/shared/lib/routerFuture'
 import { AppShell } from './layouts/AppShell'
@@ -42,6 +43,7 @@ export const router = createBrowserRouter(
         { path: 'items/:id', element: <ItemPage /> },
         { path: 'items/:id/calendar', element: <ItemCalendarPage /> },
         { path: 'rules', element: <RulesPage /> },
+        { path: 'privacy', element: <PrivacyPage /> },
         { path: 'login', element: <LoginPage /> },
         {
           element: <RequireAuth />,

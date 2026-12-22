@@ -33,6 +33,10 @@ export const authHandlers = [
   }),
   http.post('/api/auth/logout', () => logoutResponse()),
   http.post('/api/auth/logout-all', () => logoutResponse()),
+  // удаление аккаунта: как у сервера — только вошедшему, ответ стирает куку
+  http.delete('/api/me', ({ request, cookies }) =>
+    isSignedIn(request, cookies) ? logoutResponse() : apiError(401, 'unauthorized', 'not signed in'),
+  ),
 ]
 
 function redirect(location: string, cookie?: string) {
