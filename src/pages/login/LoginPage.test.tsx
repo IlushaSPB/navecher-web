@@ -43,4 +43,9 @@ describe('LoginPage — вход через виджет Telegram', () => {
     renderLogin('/login?error=auth')
     expect(await screen.findByRole('alert')).toHaveTextContent('Telegram не подтвердил вход')
   })
+
+  it('согласие с политикой обработки персональных данных — со ссылкой', async () => {
+    renderLogin('/login')
+    expect(await screen.findByRole('link', { name: 'политике' })).toHaveAttribute('href', '/privacy')
+  })
 })

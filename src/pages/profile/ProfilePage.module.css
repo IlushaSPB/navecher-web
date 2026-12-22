@@ -16,3 +16,22 @@
 .error {
   color: var(--c-berry);
 }
+
+/* аккаунт и данные — внизу профиля, после гардероба */
+.account {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-8) var(--gutter);
+}
+
+.confirm {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-3);
+  align-self: stretch;
+  padding: var(--space-4);
+  background: var(--c-powder);
+}

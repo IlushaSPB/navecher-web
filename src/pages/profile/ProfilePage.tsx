@@ -4,6 +4,7 @@ import { clearFavorites } from '@/features/favorites'
 import { clearListingDraft } from '@/features/listing-create'
 import { Wardrobe } from '@/features/wardrobe'
 import { Eyebrow, Screen, TextButton, Title } from '@/shared/ui'
+import { DeleteAccount } from './DeleteAccount'
 import s from './ProfilePage.module.css'
 
 // ProfilePage — профиль: «Мой гардероб» и (дальше) «Мои сделки».
@@ -44,6 +45,7 @@ export function ProfilePage() {
         <Title size="l">Мой гардероб</Title>
       </header>
       <Wardrobe />
+      <DeleteAccount />
       {/*
         Место для «Мои сделки» — зона Ростислава: виджет из features/my-deals (экспорт через его index.ts).
         Подключить здесь, под гардеробом: <MyDeals />. Сделки, заработок и рейтинг — внутри виджета.

@@ -11,6 +11,7 @@ export type AuthContextValue = {
   loginWithMiniApp(): Promise<void>
   loginDev(): Promise<void>
   logout(): Promise<void> // на сайте отклоняется, если сервер не закрыл сессию
+  deleteAccount(): Promise<void> // отклоняется ошибкой сервера (409 — идёт аренда); успех — как выход
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null)

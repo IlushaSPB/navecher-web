@@ -1,10 +1,10 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { sessionApi, sessionKeys, useMe } from '@/entities/session'
+import { sessionApi, useMe } from '@/entities/session'
 import { tokenStore, type Login, type User } from '@/shared/api'
 import { getMiniApp } from '@/shared/telegram'
 import { AuthContext, type AuthContextValue, type AuthStatus } from './AuthContext'
-import { authErrorText, closeSession, forgetUserData, needsRelaunch, openSession } from './session'
+import { authErrorText, needsRelaunch } from './session'
+import { useSessionActions } from './useSessionActions'
 
 // тестовый пользователь для входа без Telegram (DEV_AUTH на сервере)
 const DEV_USER = { tgId: 1001, firstName: 'Тест' }
@@ -21,34 +21,11 @@ function authStatus({ user, settled, busy }: StatusInput): AuthStatus {
 
 // AuthProvider — сессия пользователя. В мини-аппе входит сам по initData при каждом запуске (токен — только в памяти),
 // на сайте — восстанавливает по /api/me с HttpOnly-кукой. Вход на сайте — переходом виджета на /api/auth/telegram.
-// Пользователь живёт в кэше ['me']: вход и выход кладут туда результат, а данные прошлого пользователя стирают.
+// Пользователь живёт в кэше ['me']: вход, выход и удаление аккаунта (useSessionActions) кладут туда результат.
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const queryClient = useQueryClient()
   const [miniApp] = useState(getMiniApp)
   const me = useMe({ enabled: !miniApp })
-
-  // смена пользователя: данные прошлого стираем, нового кладём в ['me']
-  const applyUser = useCallback(
-    (user: User | null) => {
-      forgetUserData(queryClient)
-      queryClient.setQueryData(sessionKeys.me, user)
-    },
-    [queryClient],
-  )
-
-  const login = useMutation({
-    mutationFn: (fn: () => Promise<Login>) => openSession(fn, { keepToken: miniApp !== null }),
-    onSuccess: (user) => {
-      applyUser(user)
-      // /api/me, начатый до входа, не должен перезаписать ['me'] ответом «никто»
-      void queryClient.invalidateQueries({ queryKey: sessionKeys.me })
-    },
-  })
-  // выход на сайте не удался (сервер не стёр куку) — остаёмся с тем же пользователем и данными
-  const logout = useMutation({
-    mutationFn: () => closeSession({ miniApp: miniApp !== null }),
-    onSuccess: () => applyUser(null),
-  })
+  const { login, logout, erase } = useSessionActions(miniApp)
   const { mutateAsync: loginAsync, reset: resetLogin } = login
 
   // ошибка входа остаётся в login.error — наружу промис всегда успешный
@@ -74,6 +51,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const error = login.error ? authErrorText(login.error, { miniApp: miniApp !== null }) : null
   const relaunch = needsRelaunch(login.error, { miniApp: miniApp !== null })
   const { mutateAsync: logoutAsync } = logout
+  const { mutateAsync: eraseAsync } = erase
 
   const value = useMemo<AuthContextValue>(
     () => ({
@@ -87,8 +65,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         resetLogin()
         await logoutAsync()
       },
+      deleteAccount: () => eraseAsync(),
     }),
-    [status, user, error, relaunch, loginWithMiniApp, signIn, resetLogin, logoutAsync],
+    [status, user, error, relaunch, loginWithMiniApp, signIn, resetLogin, logoutAsync, eraseAsync],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

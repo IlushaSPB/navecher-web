@@ -3,7 +3,8 @@ import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthProvider } from '@/features/auth'
 import { tokenStore, type MyItem } from '@/shared/api'
-import { MOCK_TOKEN } from '@/shared/api/mocks/auth'
+import { MOCK_TOKEN, MOCK_USER } from '@/shared/api/mocks/auth'
+import { apiError } from '@/shared/api/mocks/respond'
 import { server } from '@/shared/api/mocks/node'
 import { renderRoute } from '@/shared/test'
 import { ProfilePage } from './ProfilePage'
@@ -112,6 +113,32 @@ describe('ProfilePage — «Мой гардероб»', () => {
     await user.click(screen.getByRole('button', { name: 'Да, снять' }))
     await waitFor(() => expect(screen.queryByText('Кружевное')).not.toBeInTheDocument())
     expect(deleted).toEqual([1])
+  })
+
+  it('удалить аккаунт — только после подтверждения; идёт аренда — понятный отказ', async () => {
+    server.use(http.delete('/api/me', () => apiError(409, 'conflict', 'user has an active rental')))
+    const { user } = renderProfile()
+    await user.click(await screen.findByRole('button', { name: 'Удалить аккаунт' }))
+    expect(screen.getByText(/Отменить удаление нельзя/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Да, удалить аккаунт' })).toHaveFocus()
+    await user.click(screen.getByRole('button', { name: 'Да, удалить аккаунт' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Сейчас идёт аренда')
+  })
+
+  it('удаление аккаунта стирает избранное на устройстве', async () => {
+    let deleted = false
+    server.use(
+      http.delete('/api/me', () => {
+        deleted = true
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    localStorage.setItem(`nv_favorites:${MOCK_USER.id}`, '[1,2]')
+    const { user } = renderProfile()
+    await user.click(await screen.findByRole('button', { name: 'Удалить аккаунт' }))
+    await user.click(screen.getByRole('button', { name: 'Да, удалить аккаунт' }))
+    await waitFor(() => expect(deleted).toBe(true))
+    await waitFor(() => expect(localStorage.getItem(`nv_favorites:${MOCK_USER.id}`)).toBeNull())
   })
 
   it('пустой гардероб — предложение сдать платье', async () => {

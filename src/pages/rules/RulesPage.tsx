@@ -1,6 +1,6 @@
 import { useConfig } from '@/shared/config'
 import { TelegramLink } from '@/shared/telegram'
-import { Eyebrow, HeaderBack, Note, Panel, Screen, TaskHeader } from '@/shared/ui'
+import { Eyebrow, HeaderBack, Note, Panel, Screen, TaskHeader, TextLink } from '@/shared/ui'
 import { RULES, RULES_INTRO, type RuleSection } from './rules'
 import s from './RulesPage.module.css'
 
@@ -43,6 +43,7 @@ export function RulesPage() {
           На время теста сервис не берёт комиссию. Что-то пошло не так — напишите нам, ответим в течение 24 часов.
         </Note>
         {bot && <SupportLink bot={bot} />}
+        <TextLink to="/privacy">Персональные данные</TextLink>
       </div>
     </Screen>
   )

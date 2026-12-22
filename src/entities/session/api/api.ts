@@ -18,3 +18,6 @@ export const loginDev = (tgId: number, firstName: string) =>
   request<Login>('/api/auth/dev', { method: 'POST', body: { tgId, firstName } })
 
 export const logout = () => request<void>('/api/auth/logout', { method: 'POST' })
+
+// deleteMe — удалить аккаунт (152-ФЗ). Идёт аренда — 409.
+export const deleteMe = () => request<void>('/api/me', { method: 'DELETE' })

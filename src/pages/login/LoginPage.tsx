@@ -56,6 +56,10 @@ export function LoginPage() {
           Входя, вы принимаете{' '}
           <Link to="/rules" className={s.inlineLink}>
             правила аренды
+          </Link>{' '}
+          и соглашаетесь на обработку персональных данных по{' '}
+          <Link to="/privacy" className={s.inlineLink}>
+            политике
           </Link>
         </Note>
       </div>
