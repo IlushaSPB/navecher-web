@@ -1,0 +1,14 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.error {
+  color: var(--c-berry);
+}
+
+.note {
+  color: var(--c-muted);
+  text-align: center;
+}

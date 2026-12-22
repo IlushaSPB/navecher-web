@@ -1,11 +1,7 @@
-import { ComingSoon, HeaderBack, Screen, TaskHeader } from '@/shared/ui'
+import { Navigate, useParams } from 'react-router-dom'
 
-// Запрос арендатора глазами владелицы.
+// Запрос арендатора глазами владелицы — это та же сделка: старые ссылки /requests/:id ведут на её страницу.
 export function OwnerRequestPage() {
-  return (
-    <Screen>
-      <TaskHeader title="Запрос на вечер" start={<HeaderBack label="Назад к сделкам" fallback="/profile" />} />
-      <ComingSoon>Дата, платье, арендатор и расчёт — подтвердить вечер или отказать.</ComingSoon>
-    </Screen>
-  )
+  const { id = '' } = useParams()
+  return <Navigate to={`/deals/${id}`} replace />
 }
