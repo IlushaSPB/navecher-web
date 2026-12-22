@@ -6,6 +6,11 @@ on:
   push:
     branches-ignore: [main]
 
+# Токену GitHub — только чтение кода. Actions закреплены по SHA коммита (тег — в комментарии):
+# тег можно перевесить, коммит — нет.
+permissions:
+  contents: read
+
 # Новый push в ту же ветку отменяет устаревший прогон.
 concurrency:
   group: ci-${{ github.ref }}
@@ -15,9 +20,9 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
           cache: npm
@@ -39,3 +44,7 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      # Известные уязвимости в зависимостях, которые попадают в сборку (dev-инструменты не считаем).
+      - name: Audit
+        run: npm audit --omit=dev --audit-level=high

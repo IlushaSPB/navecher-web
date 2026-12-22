@@ -1,9 +1,21 @@
 name: deploy
 
+# Выкладка фронта на прод: каждый push в main — и вручную (Actions → deploy → Run workflow) любой коммит или тег:
+# так же делается откат — запустить с прошлым коммитом в поле ref. Сначала выкладывается API (navecher-api):
+# проверка здесь идёт через работающий сервер.
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      ref:
+        description: Коммит, тег или ветка для выкладки (пусто — последний main). Откат — прошлый коммит.
+        required: false
+        default: ''
+
+# Токену GitHub — только чтение кода: выкладка идёт по SSH. Actions закреплены по SHA (тег — в комментарии).
+permissions:
+  contents: read
 
 # Выкладки идут по очереди: две одновременные перепутали бы web.prev.
 concurrency:
@@ -11,12 +23,14 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build-deploy:
+  test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ inputs.ref || github.sha }}
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
           cache: npm
@@ -24,33 +38,68 @@ jobs:
       - name: Install
         run: npm ci
 
-      # Сломанный линтер или тесты не выкладываем.
-      - name: Lint and test
+      - name: Check
         run: |
+          npm run format:check
           npm run lint
+          npm run typecheck
           npm test
 
-      - name: Typecheck and build
-        run: npm run build
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    # Окружение production: в настройках репозитория (Settings → Environments) у него можно включить
+    # обязательное подтверждение — тогда выкладка ждёт кнопки «Approve».
+    environment:
+      name: production
+      url: ${{ vars.SITE_URL }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+          cache: npm
+
+      # REVISION — какой коммит фронта сейчас на сервере (cat /opt/navecher/web/REVISION).
+      - name: Build
+        run: |
+          npm ci
+          npm run build
+          git rev-parse --short HEAD > dist/REVISION
 
       # Ключ хоста — из секрета (ssh-keyscan -H <host> один раз), а не принимается вслепую на каждом прогоне.
+      # Секреты — через env, а не подстановкой выражения в текст скрипта: так их не исказят кавычки
+      # и спецсимволы, и они не попадут в сам скрипт шага.
       - name: Setup SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
         run: |
           mkdir -p ~/.ssh
-          echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/id_ed25519
-          echo "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+          umask 077
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/id_ed25519 ~/.ssh/known_hosts
 
       - name: Upload frontend
+        env:
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
         run: |
           rsync -az --delete -e "ssh -i ~/.ssh/id_ed25519" \
-            dist/ "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}:/opt/navecher/web.new/"
+            dist/ "$DEPLOY_USER@$DEPLOY_HOST:/opt/navecher/web.new/"
 
       # Переключение, проверка, что главная и её скрипт отдаются, и откат на прошлую версию, если нет.
       # Сервис не перезапускается: Go-сервер (navecher-api) читает файлы с диска на каждый запрос.
       - name: Activate, health check, rollback
+        env:
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
         run: |
-          ssh -i ~/.ssh/id_ed25519 "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" '
+          ssh -i ~/.ssh/id_ed25519 "$DEPLOY_USER@$DEPLOY_HOST" '
             set -e
             cd /opt/navecher
             chmod -R g+rX web.new
@@ -59,7 +108,7 @@ jobs:
             mv web.new web
             for i in $(seq 1 10); do
               js=$(curl -fsS http://127.0.0.1:8080/ | grep -o "/assets/[^\"]*\.js" | head -1 || true)
-              if [ -n "$js" ] && curl -fsS -o /dev/null "http://127.0.0.1:8080$js"; then echo "healthy"; exit 0; fi
+              if [ -n "$js" ] && curl -fsS -o /dev/null "http://127.0.0.1:8080$js"; then echo "healthy: $(cat web/REVISION)"; exit 0; fi
               sleep 1
             done
             echo "health check failed — rolling back"

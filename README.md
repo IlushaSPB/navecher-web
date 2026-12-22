@@ -7,7 +7,7 @@
 
 ## Стек
 
-- **React 18 + TypeScript (strict) + Vite 5**, React Router 6, CSS Modules; алиас `@/` → `src/`.
+- **React 18 + TypeScript (strict) + Vite 5**, React Router 7, CSS Modules; алиас `@/` → `src/`.
 - **TanStack Query 5** — загрузка и кэш данных; свой http-клиент (`fetch`, сессия в HttpOnly-куке, типизированные ошибки).
 - **Vitest 3 + jsdom + Testing Library + MSW 2** — тесты; те же моки MSW работают в браузере (`npm run dev:mock`).
 - **ESLint 9** (typescript-eslint с типами, react-hooks, правила слоёв FSD) и **Prettier** (без `;`, одинарные кавычки, 120 колонок).
@@ -136,11 +136,13 @@ Vitest + jsdom + Testing Library; сеть — MSW (`src/shared/test/setup.ts` �
 `ci.yml` — на каждый PR и push в рабочие ветки: `npm ci` → format:check → lint → typecheck → test → build.
 
 `deploy.yml` — любой push в `main`: линтер и тесты → проверка типов и сборка → `dist/` на сервер в `/opt/navecher/web` →
-проверка, что главная и её скрипт отдаются; если нет — возвращается прошлая версия. Сервис не перезапускается:
+проверка, что главная и её скрипт отдаются; если нет — возвращается прошлая версия. Версия на сервере —
+`/opt/navecher/web/REVISION`; выложить другой коммит (откат) — Actions → deploy → Run workflow → `ref`. Сервис не перезапускается:
 Go-сервер читает файлы с диска на каждый запрос.
 
 Сервер готовит `deploy/setup-server.sh` из navecher-api. Секреты GitHub — те же, что там: `DEPLOY_HOST`, `DEPLOY_USER=deploy`,
 `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`. В первый раз выкладывай сначала API, потом фронт.
+Пошагово с нуля — [DEPLOY.md в navecher-api](https://github.com/IlushaSPB/navecher-api/blob/main/DEPLOY.md).
 
 ## Как работаем вдвоём
 
