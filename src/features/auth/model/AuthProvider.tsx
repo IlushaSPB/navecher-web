@@ -4,7 +4,7 @@ import { sessionApi, sessionKeys, useMe } from '@/entities/session'
 import { tokenStore, type Login, type User } from '@/shared/api'
 import { getMiniApp } from '@/shared/telegram'
 import { AuthContext, type AuthContextValue, type AuthStatus } from './AuthContext'
-import { authErrorText, closeSession, forgetUserData, openSession } from './session'
+import { authErrorText, closeSession, forgetUserData, needsRelaunch, openSession } from './session'
 
 // тестовый пользователь для входа без Telegram (DEV_AUTH на сервере)
 const DEV_USER = { tgId: 1001, firstName: 'Тест' }
@@ -27,20 +27,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [miniApp] = useState(getMiniApp)
   const me = useMe({ enabled: !miniApp })
 
+  // смена пользователя: данные прошлого стираем, нового кладём в ['me']
   const applyUser = useCallback(
     (user: User | null) => {
       forgetUserData(queryClient)
       queryClient.setQueryData(sessionKeys.me, user)
-      void queryClient.invalidateQueries({ queryKey: sessionKeys.me })
     },
     [queryClient],
   )
 
   const login = useMutation({
     mutationFn: (fn: () => Promise<Login>) => openSession(fn, { keepToken: miniApp !== null }),
-    onSuccess: applyUser,
+    onSuccess: (user) => {
+      applyUser(user)
+      // /api/me, начатый до входа, не должен перезаписать ['me'] ответом «никто»
+      void queryClient.invalidateQueries({ queryKey: sessionKeys.me })
+    },
   })
-  const logout = useMutation({ mutationFn: closeSession, onSettled: () => applyUser(null) })
+  // выход на сайте не удался (сервер не стёр куку) — остаёмся с тем же пользователем и данными
+  const logout = useMutation({
+    mutationFn: () => closeSession({ miniApp: miniApp !== null }),
+    onSuccess: () => applyUser(null),
+  })
   const { mutateAsync: loginAsync, reset: resetLogin } = login
 
   // ошибка входа остаётся в login.error — наружу промис всегда успешный
@@ -63,7 +71,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     busy: login.isPending || logout.isPending,
   })
   const user = me.data ?? null
-  const error = login.error ? authErrorText(login.error) : null
+  const error = login.error ? authErrorText(login.error, { miniApp: miniApp !== null }) : null
+  const relaunch = needsRelaunch(login.error, { miniApp: miniApp !== null })
   const { mutateAsync: logoutAsync } = logout
 
   const value = useMemo<AuthContextValue>(
@@ -71,6 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       status,
       user,
       error,
+      relaunch,
       loginWithMiniApp,
       loginDev: () => signIn(() => sessionApi.loginDev(DEV_USER.tgId, DEV_USER.firstName)),
       logout: async () => {
@@ -78,7 +88,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await logoutAsync()
       },
     }),
-    [status, user, error, loginWithMiniApp, signIn, resetLogin, logoutAsync],
+    [status, user, error, relaunch, loginWithMiniApp, signIn, resetLogin, logoutAsync],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

@@ -1,16 +1,17 @@
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { DevLoginButton, redirectErrorText, safeNext, TelegramLoginButton, useAuth } from '@/features/auth'
 import { useConfig } from '@/shared/config'
-import { isMiniApp } from '@/shared/telegram'
+import { closeMiniApp, isMiniApp } from '@/shared/telegram'
 import { Button, HeaderClose, Note, Screen, TaskHeader, Wordmark } from '@/shared/ui'
 import s from './LoginPage.module.css'
 
 // Способ входа: на сайте — виджет Telegram, в мини-аппе — повтор входа по initData.
 function LoginOptions({ next }: { next: string }) {
-  const { status, loginWithMiniApp } = useAuth()
+  const { status, relaunch, loginWithMiniApp } = useAuth()
   const { config, failed } = useConfig()
 
   if (status === 'loading') return <Note center>Входим…</Note>
+  if (relaunch) return <Button onClick={closeMiniApp}>Закрыть приложение</Button>
   if (isMiniApp()) return <Button onClick={() => void loginWithMiniApp()}>Войти через Telegram</Button>
   if (failed) return <Note center>Сервер не отвечает. Обновите страницу чуть позже.</Note>
   if (!config) return null

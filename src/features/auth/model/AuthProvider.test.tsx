@@ -71,6 +71,28 @@ describe('AuthProvider на сайте — сессия в HttpOnly-куке', (
     expect(client.getQueryData(['config'])).toEqual({ brand: 'NAVECHER' })
   })
 
+  it('сервер не закрыл сессию (500) — остаёмся с пользователем и его данными', async () => {
+    const r = renderAuth()
+    await waitFor(() => expect(r.current.auth.status).toBe('anonymous'))
+    await act(() => r.current.auth.loginDev())
+    await waitFor(() => expect(r.current.auth.status).toBe('authenticated'))
+    r.current.client.setQueryData(['items', 'mine'], [{ id: 1 }])
+    server.use(http.post('/api/auth/logout', () => apiError(500, 'internal', 'boom')))
+
+    await act(() => expect(r.current.auth.logout()).rejects.toThrow())
+    await waitFor(() => expect(r.current.auth.status).toBe('authenticated'))
+    expect(r.current.client.getQueryData(['items', 'mine'])).toEqual([{ id: 1 }])
+  })
+
+  it('смена пользователя не трогает публичный каталог', async () => {
+    const r = renderAuth()
+    await waitFor(() => expect(r.current.auth.status).toBe('anonymous'))
+    r.current.client.setQueryData(['items', 'detail', 5], { id: 5 })
+    await act(() => r.current.auth.loginDev())
+    await waitFor(() => expect(r.current.auth.status).toBe('authenticated'))
+    expect(r.current.client.getQueryData(['items', 'detail', 5])).toEqual({ id: 5 })
+  })
+
   it('вход стирает данные, закэшированные до него', async () => {
     const r = renderAuth()
     await waitFor(() => expect(r.current.auth.status).toBe('anonymous'))
@@ -117,5 +139,16 @@ describe('AuthProvider в Mini App — вход по initData, токен тол
     await waitFor(() => expect(r.current.auth.status).toBe('anonymous'))
     expect(r.current.auth.error).toMatch(/Слишком много попыток/)
     expect(tokenStore.get()).toBeNull()
+  })
+
+  it('данные запуска устарели (401) — повтор не поможет, предлагаем открыть заново', async () => {
+    server.use(http.post('/api/auth/telegram/webapp', () => apiError(401, 'unauthorized', 'init data expired')))
+    openMiniApp()
+    const r = renderAuth()
+    await waitFor(() => expect(r.current.auth.status).toBe('anonymous'))
+    expect(r.current.auth).toMatchObject({
+      relaunch: true,
+      error: expect.stringMatching(/откройте его снова/) as string,
+    })
   })
 })

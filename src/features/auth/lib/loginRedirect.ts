@@ -14,5 +14,6 @@ export function safeNext(raw: string | null): string {
 export const loginPath = (next: string) => `/login?next=${encodeURIComponent(next)}`
 
 // widgetAuthUrl — куда виджет Telegram отправит браузер после входа; свои поля (id, hash…) он допишет через «&».
-export const widgetAuthUrl = (next: string) =>
-  `${window.location.origin}/api/auth/telegram?next=${encodeURIComponent(safeNext(next))}`
+// state — метка входа (useLoginState): сервер сверит её со своей кукой, чужая ссылка не пройдёт.
+export const widgetAuthUrl = (next: string, state: string) =>
+  `${window.location.origin}/api/auth/telegram?next=${encodeURIComponent(safeNext(next))}&state=${encodeURIComponent(state)}`

@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 import { useMyItems } from '@/entities/item'
 import { ButtonLink, Note, Skeleton, TextButton } from '@/shared/ui'
-import { useRemoveMyItem } from '../model/useRemoveMyItem'
+import { hasBookings, useRemoveMyItem } from '../model/useRemoveMyItem'
 import { WardrobeRow } from './WardrobeRow'
 import s from './Wardrobe.module.css'
 
@@ -50,7 +50,9 @@ export function Wardrobe() {
     <>
       {remove.isError && (
         <p role="alert" className={s.error}>
-          Не получилось снять платье. Попробуйте ещё раз.
+          {hasBookings(remove.error)
+            ? 'Платье ждёт подтверждённая аренда — снять его можно после возврата.'
+            : 'Не получилось снять платье. Попробуйте ещё раз.'}
         </p>
       )}
       <ul ref={list} className={s.list} tabIndex={-1} aria-label="Мой гардероб">

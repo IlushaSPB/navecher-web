@@ -1,10 +1,13 @@
-import { useCallback, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useSyncExternalStore } from 'react'
 import { useMe } from '@/entities/session'
-import { favoritesFor } from './favoritesStore'
+import { adoptGuestFavorites, favoritesFor } from './favoritesStore'
 
 // useFavoritesStore — избранное текущего пользователя. Пользователя берём из кэша сессии (его кладёт AuthProvider).
 function useFavoritesStore() {
   const userId = useMe({ enabled: false }).data?.id ?? null
+  useEffect(() => {
+    if (userId !== null) adoptGuestFavorites(userId)
+  }, [userId])
   return favoritesFor(userId)
 }
 

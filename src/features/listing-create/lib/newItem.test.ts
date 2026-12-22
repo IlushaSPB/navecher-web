@@ -66,6 +66,24 @@ describe('buildNewItem', () => {
   })
 })
 
+describe('цена в магазине — потолок', () => {
+  it('своя аренда не дешевле платья — своя ошибка, а не «от 500 до 100 000»', () => {
+    const draft = { ...filled, fields: { ...filled.fields, priceRetail: '3000', rentOwn: '5000' } }
+    expect(buildNewItem(draft, RULES)).toEqual({ errors: { priceRent: 'Аренда должна быть меньше цены в магазине' } })
+  })
+
+  it('ответ сервера про priceRetail — тот же текст у поля', () => {
+    const errors = errorsFromApi(
+      { priceRent: 'must be less than priceRetail', deposit: 'must not exceed priceRetail' },
+      RULES.limits,
+    )
+    expect(errors).toEqual({
+      priceRent: 'Аренда должна быть меньше цены в магазине',
+      deposit: 'Залог — не больше цены в магазине',
+    })
+  })
+})
+
 describe('errorsFromApi', () => {
   it('ключи сервера → поля формы с русскими текстами; незнакомые — общей ошибкой', () => {
     const errors = errorsFromApi(

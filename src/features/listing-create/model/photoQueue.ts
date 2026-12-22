@@ -22,8 +22,19 @@ export function uploadErrorText(e: unknown): string {
   if (e instanceof TooLargeError || isApiError(e, 'too_large')) return 'Слишком большое'
   if (isApiError(e, 'validation')) return 'Не похоже на фото'
   if (isApiError(e, 'unauthorized')) return 'Войдите снова'
+  // сервер держит не больше 30 загрузок, не приложенных к платью; старые уходят через сутки
+  if (isApiError(e, 'conflict')) return 'Много фото за сутки — попробуйте завтра'
+  if (isApiError(e, 'too_many_requests')) return 'Слишком часто — подождите минуту'
   return 'Не загрузилось'
 }
+
+// isFatal — «Повторить» не поможет: файл не тот или лимит на сутки. Такое фото только убрать.
+const isFatal = (e: unknown) =>
+  e instanceof UnsupportedImageError ||
+  e instanceof TooLargeError ||
+  isApiError(e, 'too_large') ||
+  isApiError(e, 'validation') ||
+  isApiError(e, 'conflict')
 
 let seq = 0
 const newKey = () => `p${Date.now().toString(36)}${(seq++).toString(36)}`
@@ -44,7 +55,7 @@ export function createPhotoQueue({ store, compress, upload }: QueueDeps) {
       const result = await upload(blob)
       if (store.has(key)) store.resolvePhoto(key, result)
     } catch (e) {
-      const failure = { error: uploadErrorText(e), fatal: e instanceof UnsupportedImageError }
+      const failure = { error: uploadErrorText(e), fatal: isFatal(e) }
       if (store.has(key)) store.failPhoto(key, failure)
       if (isApiError(e, 'unauthorized')) authLost.forEach((l) => l())
     }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clearFavorites, favoritesFor, favoritesKey } from './favoritesStore'
+import { adoptGuestFavorites, clearFavorites, favoritesFor, favoritesKey } from './favoritesStore'
 
 describe('избранное — своё у каждого пользователя', () => {
   it('у двух аккаунтов на одном устройстве — разные ключи и списки', () => {
@@ -19,5 +19,15 @@ describe('избранное — своё у каждого пользовате
     expect(favoritesFor(21).getSnapshot().size).toBe(0)
     expect(localStorage.getItem(favoritesKey(21))).toBeNull()
     expect(localStorage.getItem(favoritesKey(22))).toBe('[2]')
+  })
+
+  it('сердечки до входа переходят в аккаунт, гостевой список пустеет', () => {
+    favoritesFor(31).toggle(3)
+    favoritesFor(null).toggle(4)
+    favoritesFor(null).toggle(3)
+    adoptGuestFavorites(31)
+    expect([...favoritesFor(31).getSnapshot()].sort()).toEqual([3, 4])
+    expect(favoritesFor(null).getSnapshot().size).toBe(0)
+    expect(localStorage.getItem(favoritesKey(null))).toBeNull()
   })
 })

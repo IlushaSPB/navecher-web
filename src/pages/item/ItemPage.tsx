@@ -3,11 +3,12 @@ import { useCatalogFilters } from '@/features/catalog-filters'
 import { FavoriteButton } from '@/features/favorites'
 import type { Item } from '@/shared/api'
 import { rub } from '@/shared/lib/format'
-import { Eyebrow, Gallery, HeaderBack, Screen, Skeleton, TextAnchor, TextLink, Title } from '@/shared/ui'
+import { Eyebrow, Gallery, HeaderBack, Screen, Skeleton, TextLink, Title } from '@/shared/ui'
 import { ItemBooking } from './ItemBooking'
 import { ItemGate } from './ItemGate'
 import { ItemMeasurements } from './ItemMeasurements'
 import { ItemOwner } from './ItemOwner'
+import { ItemReportLink } from './ItemReportLink'
 import s from './ItemPage.module.css'
 
 export function ItemPage() {
@@ -48,9 +49,7 @@ function ItemDetails({ item }: { item: Item }) {
 
       <footer className={s.links}>
         <TextLink to="/rules">Правила аренды</TextLink>
-        <TextAnchor href="#" tone="muted">
-          Сообщить о проблеме
-        </TextAnchor>
+        <ItemReportLink itemId={item.id} />
       </footer>
     </Screen>
   )

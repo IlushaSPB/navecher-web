@@ -1,7 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useMemo, useState } from 'react'
 import { createItem, itemKeys } from '@/entities/item'
-import { useDropSession } from '@/entities/session'
 import { isApiError, NetworkError, type ListingRules, type NewItem } from '@/shared/api'
 import { useConfig } from '@/shared/config'
 import { requestWriteAccess } from '@/shared/telegram'
@@ -33,6 +32,11 @@ function publishErrors(e: unknown, rules: ListingRules): FormErrors {
   if (isApiError(e, 'validation')) return errorsFromApi(e.fields, rules.limits)
   if (isApiError(e, 'unauthorized')) return { form: 'Сессия закончилась — войдите снова, черновик сохранён.' }
   if (e instanceof NetworkError) return { form: 'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.' }
+  // единственный 409 при публикации — лимит платьев за сутки (listing.ErrTooManyItems)
+  if (isApiError(e, 'conflict'))
+    return { form: 'Сегодня вы уже разместили много платьев. Черновик сохранён — опубликуйте завтра.' }
+  if (isApiError(e, 'too_many_requests'))
+    return { form: 'Слишком много попыток. Подождите минуту и попробуйте ещё раз.' }
   return { form: 'Не получилось опубликовать. Попробуйте ещё раз.' }
 }
 
@@ -60,7 +64,6 @@ export function useListingForm() {
   const rules = useListingRules()
   const setDraftField = useSetDraftField()
   const queryClient = useQueryClient()
-  const dropSession = useDropSession()
   const [errors, setErrors] = useState<FormErrors>({})
   const [attempt, setAttempt] = useState(0) // неудачная отправка: форма переводит фокус на первую ошибку
 
@@ -81,7 +84,6 @@ export function useListingForm() {
         queue.reset()
         store.expireAll()
       }
-      if (isApiError(e, 'unauthorized')) dropSession()
     },
   })
 

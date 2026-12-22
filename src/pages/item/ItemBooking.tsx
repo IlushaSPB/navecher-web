@@ -15,7 +15,7 @@ export function ItemBooking({ item }: { item: Item }) {
   const calendarHref = hrefTo(`/items/${item.id}/calendar`)
   const requestLabel = date ? `Запросить на ${dayMonth(date)}` : 'Выберите дату'
 
-  let note: ReactNode = `${firstName(item.owner.displayName) || 'Владелица'} ответит в диалоге. Платите только при встрече, после примерки.`
+  let note: ReactNode = `${firstName(item.owner.displayName) || 'Владелица'} ответит в Telegram и на сайте. Платите только при встрече, после примерки.`
   let canRequest = date !== null
   if (item.demo) {
     note = 'Демо-платье — пример для показа'

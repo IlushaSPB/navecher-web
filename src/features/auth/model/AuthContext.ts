@@ -7,9 +7,10 @@ export type AuthContextValue = {
   status: AuthStatus
   user: User | null
   error: string | null // почему не получилось войти — для экрана входа
+  relaunch: boolean // Mini App: данные запуска устарели — войти можно, только открыв приложение заново
   loginWithMiniApp(): Promise<void>
   loginDev(): Promise<void>
-  logout(): Promise<void>
+  logout(): Promise<void> // на сайте отклоняется, если сервер не закрыл сессию
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null)

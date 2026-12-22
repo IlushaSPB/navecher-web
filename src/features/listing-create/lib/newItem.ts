@@ -49,6 +49,14 @@ const fieldTexts = ({ title, brand, notes, metro, measurement: m, priceRetail, p
   } satisfies Record<FormField, string>
 }
 
+// цена в магазине — потолок: аренда строго дешевле платья, залог — не дороже (listing.CheckPrices на сервере)
+const ABOVE_RETAIL = {
+  priceRent: 'Аренда должна быть меньше цены в магазине',
+  deposit: 'Залог — не больше цены в магазине',
+} as const
+// сервер на это правило отвечает причиной со ссылкой на priceRetail
+const isAboveRetail = (reason: string) => reason.includes('priceRetail')
+
 const isFormField = (key: string): key is FormField => (FORM_FIELDS as readonly string[]).includes(key)
 
 // fieldErrorCount — сколько полей с ошибкой (без общей ошибки формы и фото): для «Проверьте поля: N».
@@ -59,8 +67,9 @@ export const fieldErrorCount = (errors: FormErrors) =>
 export function errorsFromApi(fields: Readonly<Record<string, string>>, limits: ListingLimits): FormErrors {
   const texts = fieldTexts(limits)
   const errors: FormErrors = {}
-  for (const key of Object.keys(fields)) {
-    if (isFormField(key)) errors[key] = texts[key]
+  for (const [key, reason] of Object.entries(fields)) {
+    if ((key === 'priceRent' || key === 'deposit') && isAboveRetail(reason)) errors[key] = ABOVE_RETAIL[key]
+    else if (isFormField(key)) errors[key] = texts[key]
     else errors.form = 'Проверьте поля формы'
   }
   return errors
@@ -132,6 +141,18 @@ export function validateDraft({ photos, fields: f }: ListingDraft, rules: Listin
   const texts = fieldTexts(limits)
   const errors: FormErrors = {}
   for (const [field, ok] of checks) if (!ok) errors[field] = texts[field]
+  return { ...aboveRetailErrors(f, rules), ...errors }
+}
+
+// aboveRetailErrors — аренда и залог в своих пределах, но дороже платья (своя цена 5 000 при цене в магазине 3 000).
+function aboveRetailErrors(f: ListingFields, rules: ListingRules): FormErrors {
+  const retail = parseAmount(f.priceRetail)
+  if (retail === null) return {}
+  const rent = rentOf(f, rules)
+  const deposit = depositOf(f, rules)
+  const errors: FormErrors = {}
+  if (rent !== null && rent >= retail) errors.priceRent = ABOVE_RETAIL.priceRent
+  if (deposit !== null && deposit > retail) errors.deposit = ABOVE_RETAIL.deposit
   return errors
 }
 

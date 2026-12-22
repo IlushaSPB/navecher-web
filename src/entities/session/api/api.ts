@@ -1,4 +1,4 @@
-import { request, type Login, type User } from '@/shared/api'
+import { request, type Login, type LoginState, type User } from '@/shared/api'
 
 // Запросы сессии — обычные функции без React.
 
@@ -6,6 +6,9 @@ export const fetchMe = (signal?: AbortSignal) => request<User>('/api/me', { sign
 
 // Вход на сайте через виджет Telegram — не запросом, а переходом браузера на GET /api/auth/telegram
 // (см. features/auth TelegramLoginButton): сервер ставит HttpOnly-куку и возвращает на страницу.
+// До показа виджета — метка входа: без неё сервер переход не примет. Пока кука жива, метка та же.
+export const fetchLoginState = (signal?: AbortSignal) =>
+  request<LoginState>('/api/auth/telegram/state', { method: 'POST', signal })
 
 export const loginWebApp = (initData: string) =>
   request<Login>('/api/auth/telegram/webapp', { method: 'POST', body: { initData } })

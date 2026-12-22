@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { delay, http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { sessionKeys } from '@/entities/session'
+import { dropSession, sessionKeys } from '@/entities/session'
 import { tokenStore, type User as SessionUser } from '@/shared/api'
 import type { DraftStore } from '../model/draftStore'
 import { MOCK_TOKEN, MOCK_USER } from '@/shared/api/mocks/auth'
@@ -108,7 +108,7 @@ describe('ListingDetailsForm — шаг 2 «Детали и цена»', () => {
     const mine = draftSessionFor(MOCK_USER.id).store
     mine.clear()
     seedPhotos(mine)
-    const client = createTestQueryClient()
+    const client = createTestQueryClient({ onUnauthorized: dropSession })
     client.setQueryData<SessionUser>(sessionKeys.me, MOCK_USER)
     const { user } = renderRoute(<ListingDetailsForm username="maria_v" />, { client })
     await fillForm(user)

@@ -53,6 +53,11 @@ export function createFavoritesStore(key: string) {
       save(next)
     },
     clear: () => save(new Set()),
+    // merge — добавить id (например, отмеченные до входа)
+    merge(more: ReadonlySet<number>) {
+      if ([...more].every((id) => ids.has(id))) return
+      save(new Set([...ids, ...more]))
+    },
   }
 }
 
@@ -66,6 +71,15 @@ export function favoritesFor(userId: number | null): FavoritesStore {
     stores.set(userId, store)
   }
   return store
+}
+
+// adoptGuestFavorites — вошли: сердечки, отмеченные без входа, переходят в избранное аккаунта.
+export function adoptGuestFavorites(userId: number) {
+  const guest = favoritesFor(null)
+  const ids = guest.getSnapshot()
+  if (!ids.size) return
+  favoritesFor(userId).merge(ids)
+  guest.clear()
 }
 
 // clearFavorites — выход из аккаунта: избранное этого пользователя с устройства стираем.

@@ -27,10 +27,10 @@ describe('safeNext — возврат после входа только на с
 })
 
 describe('widgetAuthUrl — адрес возврата виджета Telegram', () => {
-  it('свой сервер, next закодирован и проверен', () => {
-    expect(widgetAuthUrl('/items/1?date=2026-12-12')).toBe(
-      `${window.location.origin}/api/auth/telegram?next=%2Fitems%2F1%3Fdate%3D2026-12-12`,
+  it('свой сервер, next закодирован и проверен, метка входа — следом', () => {
+    expect(widgetAuthUrl('/items/1?date=2026-12-12', 'ABC')).toBe(
+      `${window.location.origin}/api/auth/telegram?next=%2Fitems%2F1%3Fdate%3D2026-12-12&state=ABC`,
     )
-    expect(widgetAuthUrl('//evil.com')).toBe(`${window.location.origin}/api/auth/telegram?next=%2F`)
+    expect(widgetAuthUrl('//evil.com', 'ABC')).toBe(`${window.location.origin}/api/auth/telegram?next=%2F&state=ABC`)
   })
 })
