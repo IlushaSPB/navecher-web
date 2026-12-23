@@ -21,3 +21,6 @@ export const logout = () => request<void>('/api/auth/logout', { method: 'POST' }
 
 // deleteMe — удалить аккаунт (152-ФЗ). Идёт аренда — 409.
 export const deleteMe = () => request<void>('/api/me', { method: 'DELETE' })
+
+// acceptPolicy — согласие с текущей редакцией политики (экран согласия). Ответ — пользователь.
+export const acceptPolicy = () => request<User>('/api/me/consent', { method: 'POST' })

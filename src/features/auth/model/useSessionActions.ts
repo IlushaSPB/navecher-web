@@ -1,9 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
 import { sessionApi, sessionKeys } from '@/entities/session'
-import { tokenStore, type Login, type User } from '@/shared/api'
+import { isApiError, tokenStore, type Login, type User } from '@/shared/api'
 import type { TelegramWebApp } from '@/shared/telegram'
 import { closeSession, forgetUserData, openSession } from './session'
+
+type EraseOptions = { retryAfterLostReply: boolean }
 
 // useSessionActions — вход, выход и удаление аккаунта. Каждое меняет пользователя в кэше ['me']
 // и стирает данные прошлого (forgetUserData). miniApp — открыто ли в Telegram: там токен живёт в памяти.
@@ -35,11 +37,19 @@ export function useSessionActions(miniApp: TelegramWebApp | null) {
   })
   // удаление аккаунта: сервер закрыл все сессии и стёр куку — дальше как после выхода
   const erase = useMutation({
-    mutationFn: sessionApi.deleteMe,
+    mutationFn: (opts: EraseOptions) =>
+      sessionApi.deleteMe().catch((e: unknown) => {
+        if (!(opts.retryAfterLostReply && isApiError(e, 'unauthorized'))) throw e
+      }),
     onSuccess: () => {
       tokenStore.clear()
       applyUser(null)
     },
   })
-  return { login, logout, erase }
+  // согласие с политикой: сервер вернул пользователя с отметкой — кладём в ['me'], данные не трогаем
+  const consent = useMutation({
+    mutationFn: sessionApi.acceptPolicy,
+    onSuccess: (user) => queryClient.setQueryData(sessionKeys.me, user),
+  })
+  return { login, logout, erase, consent }
 }

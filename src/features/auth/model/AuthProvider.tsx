@@ -21,11 +21,12 @@ function authStatus({ user, settled, busy }: StatusInput): AuthStatus {
 
 // AuthProvider — сессия пользователя. В мини-аппе входит сам по initData при каждом запуске (токен — только в памяти),
 // на сайте — восстанавливает по /api/me с HttpOnly-кукой. Вход на сайте — переходом виджета на /api/auth/telegram.
-// Пользователь живёт в кэше ['me']: вход, выход и удаление аккаунта (useSessionActions) кладут туда результат.
+// Пользователь живёт в кэше ['me']: вход, выход, удаление аккаунта и согласие с политикой (useSessionActions)
+// кладут туда результат.
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [miniApp] = useState(getMiniApp)
   const me = useMe({ enabled: !miniApp })
-  const { login, logout, erase } = useSessionActions(miniApp)
+  const { login, logout, erase, consent } = useSessionActions(miniApp)
   const { mutateAsync: loginAsync, reset: resetLogin } = login
 
   // ошибка входа остаётся в login.error — наружу промис всегда успешный
@@ -52,6 +53,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const relaunch = needsRelaunch(login.error, { miniApp: miniApp !== null })
   const { mutateAsync: logoutAsync } = logout
   const { mutateAsync: eraseAsync } = erase
+  const { mutateAsync: consentAsync } = consent
 
   const value = useMemo<AuthContextValue>(
     () => ({
@@ -65,9 +67,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         resetLogin()
         await logoutAsync()
       },
-      deleteAccount: () => eraseAsync(),
+      deleteAccount: (opts = { retryAfterLostReply: false }) => eraseAsync(opts),
+      acceptPolicy: async () => {
+        await consentAsync()
+      },
     }),
-    [status, user, error, relaunch, loginWithMiniApp, signIn, resetLogin, logoutAsync, eraseAsync],
+    [status, user, error, relaunch, loginWithMiniApp, signIn, resetLogin, logoutAsync, eraseAsync, consentAsync],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

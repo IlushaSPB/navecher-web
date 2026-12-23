@@ -12,3 +12,19 @@
   display: flex;
   justify-content: center;
 }
+
+/* экран согласия с политикой */
+.consent {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  padding: var(--space-10) var(--gutter);
+  text-align: center;
+}
+
+.error {
+  color: var(--c-berry);
+}

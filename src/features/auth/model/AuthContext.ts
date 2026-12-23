@@ -11,7 +11,10 @@ export type AuthContextValue = {
   loginWithMiniApp(): Promise<void>
   loginDev(): Promise<void>
   logout(): Promise<void> // на сайте отклоняется, если сервер не закрыл сессию
-  deleteAccount(): Promise<void> // отклоняется ошибкой сервера (409 — идёт аренда); успех — как выход
+  // отклоняется ошибкой сервера (409 — идёт аренда); успех — как выход. retryAfterLostReply — прошлый запрос
+  // ушёл, а ответ потерялся: тогда 401 значит, что аккаунт удалён тем запросом
+  deleteAccount(opts?: { retryAfterLostReply: boolean }): Promise<void>
+  acceptPolicy(): Promise<void> // согласие с текущей редакцией политики; отклоняется ошибкой сервера
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null)

@@ -141,6 +141,24 @@ describe('ProfilePage — «Мой гардероб»', () => {
     await waitFor(() => expect(localStorage.getItem(`nv_favorites:${MOCK_USER.id}`)).toBeNull())
   })
 
+  it('ответ на удаление потерялся, а повтор получил 401 — аккаунт удалён первым запросом', async () => {
+    let calls = 0
+    server.use(
+      http.delete('/api/me', () => {
+        calls++
+        return calls === 1 ? HttpResponse.error() : apiError(401, 'unauthorized', 'unauthorized')
+      }),
+    )
+    localStorage.setItem(`nv_favorites:${MOCK_USER.id}`, '[1,2]')
+    const { user } = renderProfile()
+    await user.click(await screen.findByRole('button', { name: 'Удалить аккаунт' }))
+    await user.click(screen.getByRole('button', { name: 'Да, удалить аккаунт' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Нет связи')
+    await user.click(screen.getByRole('button', { name: 'Да, удалить аккаунт' }))
+    await waitFor(() => expect(localStorage.getItem(`nv_favorites:${MOCK_USER.id}`)).toBeNull())
+    expect(calls).toBe(2)
+  })
+
   it('пустой гардероб — предложение сдать платье', async () => {
     wardrobe = []
     renderProfile()

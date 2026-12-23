@@ -20,6 +20,8 @@ export function DeleteAccount() {
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
+  // прошлый запрос ушёл без ответа (нет связи): сервер мог успеть удалить аккаунт
+  const lostReply = useRef(false)
   // подтверждение открылось — фокус на «Да, удалить» (кнопка UI-кита не принимает ref)
   const confirm = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -31,8 +33,9 @@ export function DeleteAccount() {
     setBusy(true)
     setError(null)
     try {
-      await deleteAccount()
+      await deleteAccount({ retryAfterLostReply: lostReply.current })
     } catch (e) {
+      lostReply.current = lostReply.current || e instanceof NetworkError
       setError(e)
       setBusy(false)
       return
