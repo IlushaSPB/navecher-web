@@ -194,7 +194,8 @@ export interface paths {
          * Вход в Telegram Mini App
          * @description Тело — `{"initData": window.Telegram.WebApp.initData}` (строка запроса как есть). Подпись проверяется
          *     токеном бота; данные старше суток не принимаются. В Mini App куки ненадёжны — дальше токен из ответа
-         *     шлют в `Authorization: Bearer`.
+         *     шлют в `Authorization: Bearer`. Mini App входит сам при запуске, поэтому согласия с политикой этот вход
+         *     не отмечает: `user.consentRequired` — показать политику и спросить (`POST /api/me/consent`).
          */
         post: operations["loginWebApp"];
         delete?: never;
@@ -284,11 +285,34 @@ export interface paths {
          * @description Удаляет аккаунт по просьбе человека (152-ФЗ): все его платья снимаются, открытые запросы на них и его
          *     собственные закрываются (второй стороне — сообщение), фото и загрузки удаляются с диска, сообщения в
          *     сделках, события аналитики и жалобы стираются, все сессии закрываются, профиль обезличивается.
-         *     История сделок второй стороны остаётся без его имени и контактов. Следующий вход через тот же Telegram
-         *     создаст новый аккаунт. Пока идёт аренда (вечер подтверждён, платье у арендатора или не подтверждён
+         *     История сделок второй стороны остаётся без его имени и контактов («Пользователь удалён»), пост платья
+         *     в канале удаляется. Следующий вход через тот же Telegram создаст новый аккаунт. Если удаление прервал
+         *     сбой (`500`), сервер доделает его сам за несколько минут; вход в этот аккаунт до тех пор — `409`. Пока идёт аренда (вечер подтверждён, платье у арендатора или не подтверждён
          *     возврат залога) — `409 conflict` «user has an active rental». Ответ стирает куку.
          */
         delete: operations["deleteMe"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Согласиться с политикой обработки персональных данных
+         * @description Человек нажал «Принимаю» на экране политики (Mini App при первом запуске или после новой редакции).
+         *     Отмечает согласие с текущей редакцией; уже согласен — ничего не меняет. Вход виджетом на сайте
+         *     отмечает согласие сам (кнопка входа — рядом со ссылкой на политику).
+         */
+        post: operations["acceptPolicy"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -433,6 +457,7 @@ export interface paths {
          *     Владелица получает запрос в Telegram и на сайте; контакты сторон открываются после подтверждения.
          *     Вечер занимает и следующий день (возврат), поэтому соседние с чужой арендой вечера тоже заняты — `409`.
          *     Один открытый запрос на вещь и вечер — повтор `409`. Не больше 10 запросов за сутки — `429`.
+         *     Без `itemId` — `400`; платья нет или оно не в каталоге — `404` «item is not available».
          */
         post: operations["createDeal"];
         delete?: never;
@@ -492,7 +517,8 @@ export interface paths {
          * @description Одно из `Deal.actions` — только их сервер и примет; другое сейчас — `409 conflict`.
          *     Вторая сторона успела раньше (например, отменила, пока владелица подтверждала) — тоже `409`:
          *     перезапросить сделку. Подтверждение закрывает остальные запросы на эти дни отказом.
-         *     Подтвердить запрос на платье, которое уже сняли с каталога, нельзя — `404` «item is not available».
+         *     Подтвердить запрос на платье, которое уже сняли с каталога, нельзя — `404` «item is not available»;
+         *     с арендатором, который как раз удаляет аккаунт, — `409` «account is deleted». Неизвестный шаг — `400`.
          */
         post: operations["actDeal"];
         delete?: never;
@@ -812,6 +838,11 @@ export interface components {
             photoUrl: string;
             /** @description У владелицы уже есть проверенная вещь — следующие публикуются сразу. */
             approved: boolean;
+            /**
+             * @description Человек не соглашался с текущей редакцией политики обработки персональных данных — показать её
+             *     и спросить согласия (`POST /api/me/consent`).
+             */
+            consentRequired: boolean;
         };
         WidgetLogin: {
             user: components["schemas"]["User"];
@@ -1144,6 +1175,21 @@ export interface components {
                 [name: string]: unknown;
             };
             content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description Аккаунт как раз удаляется — войти можно будет через несколько минут, уже в новый (`conflict`). */
+        AccountDeleted: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "error": "account is deleted",
+                 *       "code": "conflict"
+                 *     }
+                 */
                 "application/json": components["schemas"]["Error"];
             };
         };
@@ -1580,6 +1626,7 @@ export interface operations {
             };
             401: components["responses"]["AuthRejected"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["AccountDeleted"];
             413: components["responses"]["TooLarge"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
@@ -1606,6 +1653,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["AuthRejected"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["AccountDeleted"];
             413: components["responses"]["TooLarge"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
@@ -1761,6 +1809,29 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            500: components["responses"]["Internal"];
+        };
+    };
+    acceptPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Пользователь (`consentRequired` — false). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             500: components["responses"]["Internal"];
         };
     };

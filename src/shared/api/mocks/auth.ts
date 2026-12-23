@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw'
-import type { Login, LoginState } from '../types'
+import type { Login, LoginState, User } from '../types'
 import { MOCK_TOKEN, MOCK_USER } from './fixtures/user'
 import { apiError, isSignedIn } from './respond'
 import { clearedSessionCookie, sessionCookie } from './session'
@@ -33,6 +33,12 @@ export const authHandlers = [
   }),
   http.post('/api/auth/logout', () => logoutResponse()),
   http.post('/api/auth/logout-all', () => logoutResponse()),
+  // согласие с политикой: пользователь с отметкой
+  http.post('/api/me/consent', ({ request, cookies }) =>
+    isSignedIn(request, cookies)
+      ? HttpResponse.json<User>({ ...MOCK_USER, consentRequired: false })
+      : apiError(401, 'unauthorized', 'not signed in'),
+  ),
   // удаление аккаунта: как у сервера — только вошедшему, ответ стирает куку
   http.delete('/api/me', ({ request, cookies }) =>
     isSignedIn(request, cookies) ? logoutResponse() : apiError(401, 'unauthorized', 'not signed in'),

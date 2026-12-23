@@ -12,4 +12,5 @@ export const MOCK_USER: User = {
   lastName: '',
   photoUrl: '',
   approved: true,
+  consentRequired: false,
 }

@@ -23,7 +23,8 @@ export default defineConfig({
   },
   server: {
     proxy: {
-      '/api': process.env.API_URL ?? 'http://localhost:8080',
+      // Host не подменяем: сервер сверяет Origin запроса с Host (защита от CSRF), а браузер шлёт Origin dev-сервера
+      '/api': { target: process.env.API_URL ?? 'http://localhost:8080', changeOrigin: false },
     },
   },
   test: {
