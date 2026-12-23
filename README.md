@@ -50,7 +50,7 @@ src/shared/telegram/            адаптер Mini App: ready/expand/цвета
 src/shared/styles/              tokens.css (цвета, шрифты, размеры), глобальный сброс, шрифты
 src/shared/test/                настройка Vitest и renderRoute / createQueryWrapper для тестов
 eslint/fsd.js                   правила слоёв для ESLint
-.github/workflows/              ci.yml — проверки PR; deploy.yml — проверки и выкладка main
+.github/workflows/              ci.yml — проверки PR; deploy.yml — выкладка по тегу v…
 ```
 
 Стили — CSS Modules рядом с компонентом, общие значения — только из `tokens.css`.
@@ -137,7 +137,7 @@ Vitest + jsdom + Testing Library; сеть — MSW (`src/shared/test/setup.ts` �
 
 `ci.yml` — на каждый PR и push в рабочие ветки: `npm ci` → format:check → lint → typecheck → test → build.
 
-`deploy.yml` — любой push в `main`: линтер и тесты → проверка типов и сборка → `dist/` на сервер в `/opt/navecher/web` →
+`deploy.yml` — тег `v…` на коммите из `main` (слияние PR само не выкладывает): линтер и тесты → проверка типов и сборка → `dist/` на сервер в `/opt/navecher/web` →
 проверка, что главная и её скрипт отдаются; если нет — возвращается прошлая версия. Версия на сервере —
 `/opt/navecher/web/REVISION`; выложить другой коммит (откат) — Actions → deploy → Run workflow → `ref`. Сервис не перезапускается:
 Go-сервер читает файлы с диска на каждый запрос.
